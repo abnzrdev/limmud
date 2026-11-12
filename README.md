@@ -1,8 +1,8 @@
 # Limmud
 
-**A focused, local-first desktop and Android workspace for studying offline course material.**
+Local-first study workspace for desktop and Android, built with Tauri 2, Rust, React, and TypeScript.
 
-Online course platforms are useful for distribution, but their feeds, recommendations, notifications, and browser distractions can make focused study harder. Limmud brings downloaded course material into one desktop workspace so learners can watch lessons, take notes, track progress, and use study tools without sending their course data to a cloud service.
+Open a local course folder, watch videos with subtitles, write Markdown notes, and save progress. An embedded terminal and optional SQLite dictionary support the desktop workflow. Course data stays on the device.
 
 > Project status: active, early-stage development (`0.1.0`). Desktop and Android development builds support the core workflow; signed releases are not available yet.
 
@@ -17,6 +17,8 @@ Online course platforms are useful for distribution, but their feeds, recommenda
 - Resize and persist the course, learning, terminal, tools, and dictionary layouts.
 - Switch between light, dark, and distraction-reduced Zen modes.
 - On Android, open user-selected course trees through SAF and use a responsive phone/tablet workspace without broad storage access.
+
+[Project site](https://abnzrdev.github.io/limmud/) · [Source](https://github.com/abnzrdev/limmud) · [Local setup](#local-setup)
 
 ## Screenshots
 
@@ -123,3 +125,6 @@ A concise, factual project summary for portfolio use is available in [`docs/port
 ## License
 
 Copyright © 2026 Abenezer. Released under the [MIT License](LICENSE).
+
+
+Presentation refined with [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0).
