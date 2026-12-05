@@ -80,7 +80,9 @@ export function FocusTimer({
           {timerMode === "focus" ? "Switch to Stopwatch" : "Switch to Focus"}
         </button>
       </div>
-      <div className="timer-readout">{timerMode === "focus" ? `${minutes}:${seconds}` : `00:${minutes}:${seconds}`}</div>
+      <div className="timer-readout">
+        {timerMode === "focus" ? `${minutes}:${seconds}` : `00:${minutes}:${seconds}`}
+      </div>
       {isComplete ? <div className="timer-complete-message">Focus session complete</div> : null}
       <div className="timer-actions">
         <button

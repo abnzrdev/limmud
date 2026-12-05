@@ -1,11 +1,7 @@
-import {
-  FolderOpen,
-  PanelLeftClose,
-  PanelLeftOpen,
-  RefreshCw,
-} from "lucide-react";
+import { FolderOpen, PanelLeftClose, PanelLeftOpen, RefreshCw, ListChecks } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { CourseEntry } from "../../types/course";
-import { courseEntryDisplayName } from "../../lib/courseTree";
+import { collectVideoEntries, courseEntryDisplayName } from "../../lib/courseTree";
 import { StatusMessage } from "../common/StatusMessage";
 import { FileTree } from "./FileTree";
 
@@ -22,6 +18,7 @@ interface CourseSidebarProps {
   progressPercent?: number;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  onSetLessonsDone?: (paths: string[], done: boolean) => void;
 }
 
 export function CourseSidebar({
@@ -37,7 +34,14 @@ export function CourseSidebar({
   progressPercent = 0,
   collapsed = false,
   onToggleCollapsed,
+  onSetLessonsDone,
 }: CourseSidebarProps) {
+  const [selecting, setSelecting] = useState(false);
+  const [selection, setSelection] = useState<string[]>([]);
+  const videos = collectVideoEntries(entries);
+  useEffect(() => {
+    setSelection([]);
+  }, [entries]);
   return (
     <aside className={`pane panel course-pane${collapsed ? " pane-collapsed" : ""}`}>
       <div className="pane-header">
@@ -47,6 +51,21 @@ export function CourseSidebar({
             <h2 className="pane-title">Course Outline</h2>
           </div>
         )}
+        {!collapsed && onSetLessonsDone ? (
+          <button
+            type="button"
+            className="quiet-icon"
+            aria-label="Select lessons"
+            title="Select lessons"
+            aria-pressed={selecting}
+            onClick={() => {
+              setSelecting((value) => !value);
+              setSelection([]);
+            }}
+          >
+            <ListChecks aria-hidden="true" />
+          </button>
+        ) : null}
         {onToggleCollapsed ? (
           <button
             className="pane-collapse-button"
@@ -75,22 +94,64 @@ export function CourseSidebar({
         </button>
       ) : (
         <>
-          <button className="open-course-button" type="button" onClick={onOpenCourse}>
-            <FolderOpen aria-hidden="true" />
-            Open Course Folder
-          </button>
-          {onRefreshCourse ? (
+          <div className="course-folder-actions">
             <button
-              className="button-secondary course-refresh-button"
+              className="open-course-button"
               type="button"
-              aria-label="Refresh Course"
-              title="Refresh Course"
-              disabled={isRefreshing}
-              onClick={onRefreshCourse}
+              aria-label="Open Course Folder"
+              title="Open course folder"
+              onClick={onOpenCourse}
             >
-              <RefreshCw aria-hidden="true" className={isRefreshing ? "is-spinning" : undefined} />
-              Refresh Course
+              <FolderOpen aria-hidden="true" />
+              Open folder
             </button>
+            {onRefreshCourse ? (
+              <button
+                className="button-secondary course-refresh-button"
+                type="button"
+                aria-label="Refresh Course"
+                title="Refresh Course"
+                disabled={isRefreshing}
+                onClick={onRefreshCourse}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={isRefreshing ? "is-spinning" : undefined}
+                />
+              </button>
+            ) : null}
+          </div>
+          {selecting ? (
+            <div className="lesson-batch-actions" aria-label="Batch lesson actions">
+              <div>
+                <strong>{selection.length} selected</strong>
+                <button
+                  type="button"
+                  onClick={() => setSelection(videos.map((entry) => entry.relativePath))}
+                >
+                  Select all
+                </button>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  disabled={!selection.length}
+                  onClick={() => onSetLessonsDone?.(selection, true)}
+                >
+                  Mark selected done
+                </button>
+                <button
+                  type="button"
+                  disabled={!selection.length}
+                  onClick={() => onSetLessonsDone?.(selection, false)}
+                >
+                  Mark selected not done
+                </button>
+              </div>
+              <button type="button" onClick={() => setSelection([])}>
+                Clear selection
+              </button>
+            </div>
           ) : null}
           <FileTree
             entries={entries}
@@ -98,6 +159,17 @@ export function CourseSidebar({
             selectedId={selectedEntry?.id}
             completedLessonPaths={completedLessonPaths}
             bookmarkedLessonPaths={bookmarkedLessonPaths}
+            selection={selecting ? selection : undefined}
+            onSelectionChange={(path, checked) =>
+              setSelection((current) =>
+                checked
+                  ? [...new Set([...current, path])]
+                  : current.filter((item) => item !== path),
+              )
+            }
+            onSetLessonDone={
+              onSetLessonsDone ? (path, done) => onSetLessonsDone([path], done) : undefined
+            }
           />
           <StatusMessage>{status}</StatusMessage>
           <div className="course-progress" title={`${progressPercent}% complete`}>

@@ -137,7 +137,7 @@ describe("Limmud mobile shell", () => {
     fireEvent.click(screen.getByRole("button", { name: /resume lesson/i }));
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
 
-    fireEvent.click(screen.getByRole("button", { name: /edit note/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /edit note/i }));
     const editor = screen.getByRole("textbox", { name: /markdown note/i });
     expect(editor).toBeInTheDocument();
     fireEvent.change(editor, { target: { value: "# Review\n\nA safer study rhythm." } });
@@ -238,7 +238,7 @@ describe("Limmud mobile shell", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Resume studying" })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /view course outline/i }));
 
-    expect(screen.getByText("25%")).toBeInTheDocument();
+    expect(await screen.findByText("25%")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /open course orientation/i }));
     expect(screen.getByRole("button", { name: "Bookmark" })).toHaveClass("is-active");
     expect(screen.getByRole("button", { name: "Mark incomplete" })).toBeInTheDocument();

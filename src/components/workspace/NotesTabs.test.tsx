@@ -6,7 +6,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { NotesTabs, trimLookupText } from "./NotesTabs";
 
 vi.mock("@codemirror/lang-markdown", () => ({ markdown: () => [] }));
-vi.mock("@codemirror/view", () => ({ EditorView: { lineWrapping: "line-wrapping", theme: () => "notes-theme" } }));
+vi.mock("@codemirror/view", () => ({
+  EditorView: { lineWrapping: "line-wrapping", theme: () => "notes-theme" },
+}));
 vi.mock("@uiw/react-codemirror", () => ({
   default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
     <textarea aria-label="Notes" value={value} onChange={(event) => onChange(event.target.value)} />
@@ -18,6 +20,41 @@ afterEach(() => cleanup());
 it("trims punctuation without changing meaningful apostrophes and hyphens", () => {
   expect(trimLookupText(" “well-being!” ")).toBe("well-being");
   expect(trimLookupText("don't")).toBe("don't");
+});
+
+it("scopes cached files to a course and flushes its pending edit before switching", async () => {
+  const file = {
+    id: "exercise",
+    name: "exercise.markdown",
+    relativePath: "exercise.markdown",
+    absolutePath: "/a/exercise.markdown",
+    kind: "note" as const,
+  };
+  const saveA = vi.fn(async () => {});
+  const loadA = vi.fn(async () => "Course A");
+  const loadB = vi.fn(async () => "Course B");
+  const props = {
+    lessonPath: "lesson.mp4",
+    lessonEntries: [file],
+    noteBody: "",
+    noteSaveStatus: "saved" as const,
+    onNoteChange: vi.fn(),
+    onSaveNote: vi.fn(),
+  };
+  const { rerender } = render(
+    <NotesTabs {...props} courseRoot="/a" onLoadTextFile={loadA} onSaveTextFile={saveA} />,
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "exercise.markdown" }));
+  await screen.findByDisplayValue("Course A");
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+    target: { value: "Edited A" },
+  });
+  rerender(
+    <NotesTabs {...props} courseRoot="/b" onLoadTextFile={loadB} onSaveTextFile={vi.fn()} />,
+  );
+  expect(saveA).toHaveBeenCalledWith("exercise.markdown", "Edited A");
+  fireEvent.click(screen.getByRole("tab", { name: "exercise.markdown" }));
+  await screen.findByDisplayValue("Course B");
 });
 
 it("keeps Notes permanently visible without a Terminal tab", () => {
@@ -94,28 +131,54 @@ it("explains permission failures without discarding the dirty note", () => {
 });
 
 const lessonEntries = [
-  { id: "video", name: "lesson.mp4", relativePath: "unit/lesson.mp4", absolutePath: "/course/unit/lesson.mp4", kind: "video" as const },
-  { id: "sidecar", name: "lesson.notes.md", relativePath: "unit/lesson.notes.md", absolutePath: "/course/unit/lesson.notes.md", kind: "note" as const },
-  { id: "one", name: "notes.md", relativePath: "unit/a/notes.md", absolutePath: "/course/unit/a/notes.md", kind: "note" as const },
-  { id: "two", name: "notes.md", relativePath: "unit/b/notes.md", absolutePath: "/course/unit/b/notes.md", kind: "note" as const },
+  {
+    id: "video",
+    name: "lesson.mp4",
+    relativePath: "unit/lesson.mp4",
+    absolutePath: "/course/unit/lesson.mp4",
+    kind: "video" as const,
+  },
+  {
+    id: "sidecar",
+    name: "lesson.notes.md",
+    relativePath: "unit/lesson.notes.md",
+    absolutePath: "/course/unit/lesson.notes.md",
+    kind: "note" as const,
+  },
+  {
+    id: "one",
+    name: "notes.md",
+    relativePath: "unit/a/notes.md",
+    absolutePath: "/course/unit/a/notes.md",
+    kind: "note" as const,
+  },
+  {
+    id: "two",
+    name: "notes.md",
+    relativePath: "unit/b/notes.md",
+    absolutePath: "/course/unit/b/notes.md",
+    kind: "note" as const,
+  },
 ];
 
 it("renders exact-path note buttons and loads a clicked tab without changing video", async () => {
   const load = vi.fn(async (path: string) => `loaded ${path}`);
   const selectVideo = vi.fn();
-  render(<NotesTabs
-    lessonPath="unit/lesson.mp4"
-    lessonEntries={lessonEntries}
-    noteBody="sidecar"
-    noteSaveStatus="saved"
-    onNoteChange={() => {}}
-    onSaveNote={() => {}}
-    onLoadTextFile={load}
-    onSaveTextFile={vi.fn()}
-  />);
+  render(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+      onLoadTextFile={load}
+      onSaveTextFile={vi.fn()}
+    />,
+  );
   const tabs = screen.getAllByRole("tab");
   expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-  expect(tabs[1]).toHaveAttribute("title", "unit/a");
+  expect(tabs[1]).toHaveAttribute("title", "unit/a/notes.md");
   fireEvent.click(tabs[1]);
   expect(await screen.findByDisplayValue("loaded unit/a/notes.md")).toBeInTheDocument();
   expect(load).toHaveBeenCalledWith("unit/a/notes.md");
@@ -124,21 +187,27 @@ it("renders exact-path note buttons and loads a clicked tab without changing vid
 
 it("preserves separate drafts and clears only the saved tab", async () => {
   const save = vi.fn(async () => {});
-  render(<NotesTabs
-    lessonPath="unit/lesson.mp4"
-    lessonEntries={lessonEntries}
-    noteBody="sidecar"
-    noteSaveStatus="saved"
-    onNoteChange={() => {}}
-    onSaveNote={() => {}}
-    onLoadTextFile={async (path) => path}
-    onSaveTextFile={save}
-  />);
+  render(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+      onLoadTextFile={async (path) => path}
+      onSaveTextFile={save}
+    />,
+  );
   const tabs = screen.getAllByRole("tab");
   fireEvent.click(tabs[1]);
-  fireEvent.change(await screen.findByRole("textbox", { name: "Notes" }), { target: { value: "draft a" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Notes" }), {
+    target: { value: "draft a" },
+  });
   fireEvent.click(tabs[2]);
-  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "draft b" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+    target: { value: "draft b" },
+  });
   fireEvent.click(tabs[1]);
   expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("draft a");
   fireEvent.click(screen.getByRole("button", { name: "Save Notes" }));
@@ -148,7 +217,18 @@ it("preserves separate drafts and clears only the saved tab", async () => {
 });
 
 it("supports arrow, Home, and End tab navigation", () => {
-  render(<NotesTabs lessonPath="unit/lesson.mp4" lessonEntries={lessonEntries} noteBody="sidecar" noteSaveStatus="saved" onNoteChange={() => {}} onSaveNote={() => {}} onLoadTextFile={async () => ""} onSaveTextFile={async () => {}} />);
+  render(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+      onLoadTextFile={async () => ""}
+      onSaveTextFile={async () => {}}
+    />,
+  );
   const tablist = screen.getByRole("tablist");
   fireEvent.keyDown(tablist, { key: "End" });
   const tabs = screen.getAllByRole("tab");
@@ -160,10 +240,32 @@ it("supports arrow, Home, and End tab navigation", () => {
 });
 
 it("keeps the exact draft and reports a selected note removed by refresh", async () => {
-  const { rerender } = render(<NotesTabs lessonPath="unit/lesson.mp4" lessonEntries={lessonEntries} noteBody="sidecar" noteSaveStatus="saved" onNoteChange={() => {}} onSaveNote={() => {}} onLoadTextFile={async () => "draft"} onSaveTextFile={async () => {}} />);
+  const { rerender } = render(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+      onLoadTextFile={async () => "draft"}
+      onSaveTextFile={async () => {}}
+    />,
+  );
   fireEvent.click(screen.getAllByRole("tab")[1]);
   await screen.findByDisplayValue("draft");
-  rerender(<NotesTabs lessonPath="unit/lesson.mp4" lessonEntries={lessonEntries.filter((entry) => entry.id !== "one")} noteBody="sidecar" noteSaveStatus="saved" onNoteChange={() => {}} onSaveNote={() => {}} onLoadTextFile={async () => ""} onSaveTextFile={async () => {}} />);
+  rerender(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries.filter((entry) => entry.id !== "one")}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+      onLoadTextFile={async () => ""}
+      onSaveTextFile={async () => {}}
+    />,
+  );
   expect(screen.getByRole("alert")).toHaveTextContent("unit/a/notes.md");
   expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("draft");
 });

@@ -8,27 +8,13 @@ import {
   type MediaPlayerInstance,
   type MediaProviderAdapter,
 } from "@vidstack/react";
-import {
-  DefaultVideoLayout,
-  defaultLayoutIcons,
-} from "@vidstack/react/player/layouts/default";
+import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/layouts/default";
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
-import {
-  PictureInPicture,
-  PictureInPicture2,
-} from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MutableRefObject,
-  type SyntheticEvent,
-} from "react";
+import { PictureInPicture, PictureInPicture2 } from "lucide-react";
+import { useEffect, useRef, useState, type MutableRefObject, type SyntheticEvent } from "react";
 
-type VideoHandler = (
-  event: SyntheticEvent<HTMLVideoElement>,
-) => void;
+type VideoHandler = (event: SyntheticEvent<HTMLVideoElement>) => void;
 
 interface VidstackVideoProps {
   mediaRef: MutableRefObject<HTMLVideoElement | null>;
@@ -123,10 +109,7 @@ export function VidstackVideo({
     persist() {},
   });
 
-  const emit = (
-    type: string,
-    handler?: VideoHandler,
-  ) => {
+  const emit = (type: string, handler?: VideoHandler) => {
     const video = mediaRef.current;
     if (video && handler) {
       handler(createEvent(type, video));
@@ -137,9 +120,7 @@ export function VidstackVideo({
     setCanPictureInPicture(canUsePictureInPicture(mediaRef.current));
   };
 
-  const handleProviderSetup = (
-    provider: MediaProviderAdapter,
-  ) => {
+  const handleProviderSetup = (provider: MediaProviderAdapter) => {
     if (!isVideoProvider(provider)) {
       return;
     }
@@ -230,13 +211,7 @@ export function VidstackVideo({
           onEnded={onEnded}
         >
           {subtitleUrl ? (
-            <track
-              kind="subtitles"
-              src={subtitleUrl}
-              srcLang="en"
-              label="English"
-              default
-            />
+            <track kind="subtitles" src={subtitleUrl} srcLang="en" label="English" default />
           ) : null}
         </video>
         {canPictureInPicture ? (
@@ -307,20 +282,12 @@ export function VidstackVideo({
         }}
         onPictureInPictureError={(error) => {
           onDiagnostic?.("picture-in-picture-error", errorCode(error));
-          setPictureInPictureError(
-            `Picture-in-Picture request failed (${errorCode(error)}).`,
-          );
+          setPictureInPictureError(`Picture-in-Picture request failed (${errorCode(error)}).`);
         }}
       >
         <MediaProvider>
           {subtitleUrl ? (
-            <Track
-              src={subtitleUrl}
-              kind="subtitles"
-              label="English"
-              lang="en"
-              default
-            />
+            <Track src={subtitleUrl} kind="subtitles" label="English" lang="en" default />
           ) : null}
         </MediaProvider>
 
@@ -332,16 +299,20 @@ export function VidstackVideo({
                 className="vds-button"
                 aria-label={`${pictureInPicture ? "Exit" : "Enter"} Picture-in-Picture`}
               >
-                {pictureInPicture
-                  ? <PictureInPicture2 className="vds-icon" />
-                  : <PictureInPicture className="vds-icon" />}
+                {pictureInPicture ? (
+                  <PictureInPicture2 className="vds-icon" />
+                ) : (
+                  <PictureInPicture className="vds-icon" />
+                )}
               </PIPButton>
             ) : null,
           }}
         />
       </MediaPlayer>
       {pictureInPictureError ? (
-        <div className="workspace-playback-error" role="alert">{pictureInPictureError}</div>
+        <div className="workspace-playback-error" role="alert">
+          {pictureInPictureError}
+        </div>
       ) : null}
     </>
   );

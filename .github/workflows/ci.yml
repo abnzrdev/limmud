@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -23,7 +22,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - run: npm ci
-      - run: npm run build
-      - run: npm test
+      - run: npm run quality
       - run: python3 -m unittest scripts.dictionary.test_build_dictionary_pack
       - run: cargo test --manifest-path src-tauri/Cargo.toml

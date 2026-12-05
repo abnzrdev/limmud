@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  findFirstVideo,
-  findNextVideo,
-  listLessonEntriesForSelection,
-} from "../lib/courseTree";
+import { findFirstVideo, findNextVideo, listLessonEntriesForSelection } from "../lib/courseTree";
 import { resolvePrimaryNotePath } from "../lib/notePath";
 import {
   createTodoItem,
@@ -118,6 +114,7 @@ export interface AppModel {
   openResource: (resource: LessonResource) => void;
   openCourseMaterial: (entry: CourseEntry) => void;
   toggleLessonDone: () => void;
+  setLessonsDone: (paths: string[], done: boolean) => void;
   toggleLessonBookmark: () => void;
 }
 
@@ -236,7 +233,7 @@ export function useAppModel(): AppModel {
           ),
         )
       : null;
-  const resumeTime = selectedEntry ? videoProgress[selectedEntry.relativePath] ?? 0 : 0;
+  const resumeTime = selectedEntry ? (videoProgress[selectedEntry.relativePath] ?? 0) : 0;
   const videoEntries = collectVideoEntries(entries);
   const bookmarkedEntries = videoEntries.filter((entry) =>
     bookmarkedLessons.includes(entry.relativePath),
@@ -353,7 +350,14 @@ export function useAppModel(): AppModel {
         const registry = hydrated.knownCourses.length
           ? hydrated.knownCourses
           : hydrated.lastOpenedCourse
-            ? [{ root: hydrated.lastOpenedCourse, name: courseName(hydrated.lastOpenedCourse), lastOpenedAt: new Date(0).toISOString(), coverPath: null }]
+            ? [
+                {
+                  root: hydrated.lastOpenedCourse,
+                  name: courseName(hydrated.lastOpenedCourse),
+                  lastOpenedAt: new Date(0).toISOString(),
+                  coverPath: null,
+                },
+              ]
             : [];
         setKnownCourses(await Promise.all(registry.map(loadDashboardCourse)));
       } catch {
@@ -382,7 +386,15 @@ export function useAppModel(): AppModel {
     void writeAppConfig(configRecord).catch(() => {
       // Preserve UI responsiveness if app config persistence fails.
     });
-  }, [didHydrateAppConfig, dictionaryLayout, knownCourses, lastOpenedCourse, theme, timerPresets, workspaceLayout]);
+  }, [
+    didHydrateAppConfig,
+    dictionaryLayout,
+    knownCourses,
+    lastOpenedCourse,
+    theme,
+    timerPresets,
+    workspaceLayout,
+  ]);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -396,17 +408,27 @@ export function useAppModel(): AppModel {
     if (!currentCourseRoot) return;
     const videos = collectVideoEntries(entries);
     const visiblePaths = new Set(videos.map((entry) => entry.relativePath));
-    setKnownCourses((current) => current.map((course) => course.root === currentCourseRoot ? {
-      ...course,
-      available: true,
-      completedLessons: completedLessons.filter((path) => visiblePaths.has(path)).length,
-      totalLessons: videos.length,
-      selectedEntryId: selectedEntry?.id ?? null,
-      selectedLessonName: selectedEntry ? courseEntryName(selectedEntry.name) : null,
-      lessonNames: videos.map((entry) => courseEntryName(entry.name)),
-      bookmarkedLessonNames: videos.filter((entry) => bookmarkedLessons.includes(entry.relativePath)).map((entry) => courseEntryName(entry.name)),
-      noteNames: collectEntriesByKind(entries, "note").map((entry) => courseEntryName(entry.name)),
-    } : course));
+    setKnownCourses((current) =>
+      current.map((course) =>
+        course.root === currentCourseRoot
+          ? {
+              ...course,
+              available: true,
+              completedLessons: completedLessons.filter((path) => visiblePaths.has(path)).length,
+              totalLessons: videos.length,
+              selectedEntryId: selectedEntry?.id ?? null,
+              selectedLessonName: selectedEntry ? courseEntryName(selectedEntry.name) : null,
+              lessonNames: videos.map((entry) => courseEntryName(entry.name)),
+              bookmarkedLessonNames: videos
+                .filter((entry) => bookmarkedLessons.includes(entry.relativePath))
+                .map((entry) => courseEntryName(entry.name)),
+              noteNames: collectEntriesByKind(entries, "note").map((entry) =>
+                courseEntryName(entry.name),
+              ),
+            }
+          : course,
+      ),
+    );
   }, [bookmarkedLessons, completedLessons, currentCourseRoot, entries, selectedEntry]);
 
   async function loadCourseFromPath(
@@ -414,9 +436,8 @@ export function useAppModel(): AppModel {
     options: { restoring?: boolean } = {},
   ): Promise<boolean> {
     const displayName = courseName(path);
-    const persistenceWarning = currentCourseRoot && currentCourseRoot !== path
-      ? await persistPendingCourseState()
-      : null;
+    const persistenceWarning =
+      currentCourseRoot && currentCourseRoot !== path ? await persistPendingCourseState() : null;
     const finishStatus = (message: string) => {
       setStatus(persistenceWarning ? `${message} — ${persistenceWarning}` : message);
     };
@@ -435,21 +456,31 @@ export function useAppModel(): AppModel {
       currentCourseRootRef.current = path;
       setCurrentCourseRoot(path);
       setLastOpenedCourse(path);
-      setKnownCourses((current) => upsertDashboardCourse(current, {
-        root: path,
-        name: courseName(path),
-        lastOpenedAt: new Date().toISOString(),
-        coverPath: current.find((course) => course.root === path)?.coverPath ?? null,
-        coverUrl: current.find((course) => course.root === path)?.coverUrl ?? null,
-        available: true,
-        completedLessons: hydratedState.completedLessons.filter((item) => collectVideoEntries(scannedEntries).some((entry) => entry.relativePath === item)).length,
-        totalLessons: collectVideoEntries(scannedEntries).length,
-        selectedEntryId: restoredSelection?.id ?? null,
-        selectedLessonName: restoredSelection ? courseEntryName(restoredSelection.name) : null,
-        lessonNames: collectVideoEntries(scannedEntries).map((entry) => courseEntryName(entry.name)),
-        bookmarkedLessonNames: collectVideoEntries(scannedEntries).filter((entry) => hydratedState.bookmarkedLessons.includes(entry.relativePath)).map((entry) => courseEntryName(entry.name)),
-        noteNames: collectEntriesByKind(scannedEntries, "note").map((entry) => courseEntryName(entry.name)),
-      }));
+      setKnownCourses((current) =>
+        upsertDashboardCourse(current, {
+          root: path,
+          name: courseName(path),
+          lastOpenedAt: new Date().toISOString(),
+          coverPath: current.find((course) => course.root === path)?.coverPath ?? null,
+          coverUrl: current.find((course) => course.root === path)?.coverUrl ?? null,
+          available: true,
+          completedLessons: hydratedState.completedLessons.filter((item) =>
+            collectVideoEntries(scannedEntries).some((entry) => entry.relativePath === item),
+          ).length,
+          totalLessons: collectVideoEntries(scannedEntries).length,
+          selectedEntryId: restoredSelection?.id ?? null,
+          selectedLessonName: restoredSelection ? courseEntryName(restoredSelection.name) : null,
+          lessonNames: collectVideoEntries(scannedEntries).map((entry) =>
+            courseEntryName(entry.name),
+          ),
+          bookmarkedLessonNames: collectVideoEntries(scannedEntries)
+            .filter((entry) => hydratedState.bookmarkedLessons.includes(entry.relativePath))
+            .map((entry) => courseEntryName(entry.name)),
+          noteNames: collectEntriesByKind(scannedEntries, "note").map((entry) =>
+            courseEntryName(entry.name),
+          ),
+        }),
+      );
       setEntries(scannedEntries);
       setSelectedEntry(restoredSelection);
       setShouldAutoPlaySelectedEntry(false);
@@ -484,12 +515,16 @@ export function useAppModel(): AppModel {
       if (options.restoring) {
         currentCourseRootRef.current = null;
         setCurrentCourseRoot(null);
-        setStatus(`Could not restore ${displayName}. The folder may have moved or become unavailable.`);
+        setStatus(
+          `Could not restore ${displayName}. The folder may have moved or become unavailable.`,
+        );
         return false;
       }
 
       finishStatus(`Could not load ${displayName}. Check that the folder is available.`);
-      setKnownCourses((current) => current.map((course) => course.root === path ? { ...course, available: false } : course));
+      setKnownCourses((current) =>
+        current.map((course) => (course.root === path ? { ...course, available: false } : course)),
+      );
       return false;
     }
   }
@@ -642,32 +677,44 @@ export function useAppModel(): AppModel {
       const replacementRoot = await chooseCoursePath();
       if (!replacementRoot) return false;
       const previous = knownCourses.find((course) => course.root === root);
-      if (!await loadCourseFromPath(replacementRoot)) return false;
+      if (!(await loadCourseFromPath(replacementRoot))) return false;
       let replacementCover: string | null = null;
       if (previous?.coverPath) {
-        replacementCover = await installCourseCover(replacementRoot, previous.coverPath).catch(() => null);
+        replacementCover = await installCourseCover(replacementRoot, previous.coverPath).catch(
+          () => null,
+        );
         if (replacementCover) await removeCourseCover(root).catch(() => undefined);
       }
-      setKnownCourses((current) => current
-        .filter((course) => course.root !== root)
-        .map((course) => course.root === replacementRoot && replacementCover
-          ? { ...course, coverPath: replacementCover, coverUrl: toMediaUrl(replacementCover) }
-          : course));
+      setKnownCourses((current) =>
+        current
+          .filter((course) => course.root !== root)
+          .map((course) =>
+            course.root === replacementRoot && replacementCover
+              ? { ...course, coverPath: replacementCover, coverUrl: toMediaUrl(replacementCover) }
+              : course,
+          ),
+      );
       return true;
     },
     changeCourseCover: async (root) => {
       const sourcePath = await chooseCourseCover();
       if (!sourcePath) return;
       const storedPath = await installCourseCover(root, sourcePath);
-      setKnownCourses((current) => current.map((course) => course.root === root
-        ? { ...course, coverPath: storedPath, coverUrl: toMediaUrl(storedPath) }
-        : course));
+      setKnownCourses((current) =>
+        current.map((course) =>
+          course.root === root
+            ? { ...course, coverPath: storedPath, coverUrl: toMediaUrl(storedPath) }
+            : course,
+        ),
+      );
     },
     clearCourseCover: async (root) => {
       await removeCourseCover(root);
-      setKnownCourses((current) => current.map((course) => course.root === root
-        ? { ...course, coverPath: null, coverUrl: null }
-        : course));
+      setKnownCourses((current) =>
+        current.map((course) =>
+          course.root === root ? { ...course, coverPath: null, coverUrl: null } : course,
+        ),
+      );
     },
     forgetCourse: async (root) => {
       if (knownCourses.find((course) => course.root === root)?.coverPath) {
@@ -688,10 +735,15 @@ export function useAppModel(): AppModel {
         const refreshedVideos = collectVideoEntries(scannedEntries);
         const previousPaths = new Set(previousVideos.map((entry) => entry.absolutePath));
         const refreshedPaths = new Set(refreshedVideos.map((entry) => entry.absolutePath));
-        const added = refreshedVideos.filter((entry) => !previousPaths.has(entry.absolutePath)).length;
-        const removed = previousVideos.filter((entry) => !refreshedPaths.has(entry.absolutePath)).length;
+        const added = refreshedVideos.filter(
+          (entry) => !previousPaths.has(entry.absolutePath),
+        ).length;
+        const removed = previousVideos.filter(
+          (entry) => !refreshedPaths.has(entry.absolutePath),
+        ).length;
         const preserved = selectedEntry
-          ? refreshedVideos.find((entry) => entry.absolutePath === selectedEntry.absolutePath) ?? null
+          ? (refreshedVideos.find((entry) => entry.absolutePath === selectedEntry.absolutePath) ??
+            null)
           : null;
         const fallback = preserved ?? findFirstVideo(scannedEntries);
         setEntries(scannedEntries);
@@ -793,11 +845,13 @@ export function useAppModel(): AppModel {
       }
     },
     loadTextFile: async (relativePath) => {
-      if (!currentCourseRoot || !isTauriRuntime()) throw new Error("Text files require an open course in the desktop app.");
+      if (!currentCourseRoot || !isTauriRuntime())
+        throw new Error("Text files require an open course in the desktop app.");
       return readEditableTextFile(currentCourseRoot, relativePath);
     },
     saveTextFile: async (relativePath, contents) => {
-      if (!currentCourseRoot || !isTauriRuntime()) throw new Error("Text files require an open course in the desktop app.");
+      if (!currentCourseRoot || !isTauriRuntime())
+        throw new Error("Text files require an open course in the desktop app.");
       await writeEditableTextFile(currentCourseRoot, relativePath, contents);
       setStatus(`Saved ${fileNameOf(relativePath)}`);
     },
@@ -839,10 +893,7 @@ export function useAppModel(): AppModel {
       saveVideoProgressForEntry(selectedEntry, seconds);
     },
     recordStudySeconds: (source, seconds, sourceCourseRoot) => {
-      if (
-        sourceCourseRoot !== undefined &&
-        sourceCourseRoot !== currentCourseRootRef.current
-      ) {
+      if (sourceCourseRoot !== undefined && sourceCourseRoot !== currentCourseRootRef.current) {
         return;
       }
       const nextStats = recordStudySeconds(studyStatsRef.current, seconds, undefined, source);
@@ -909,6 +960,22 @@ export function useAppModel(): AppModel {
         setStatus(`Failed to open material: ${message}`);
       }
     },
+    setLessonsDone: (paths, done) => {
+      const available = new Set(videoEntries.map((entry) => entry.relativePath));
+      const selected = new Set(paths.filter((path) => available.has(path)));
+      if (!selected.size) {
+        setStatus("No video lessons selected");
+        return;
+      }
+      setCompletedLessons((current) =>
+        done
+          ? [...new Set([...current, ...selected])]
+          : current.filter((path) => !selected.has(path)),
+      );
+      setStatus(
+        `${selected.size === 1 ? "Lesson" : `${selected.size} lessons`} marked ${done ? "done" : "not done"}`,
+      );
+    },
     toggleLessonDone: () => {
       if (!selectedEntry || selectedEntry.kind !== "video") {
         setStatus("Select a video lesson before marking done");
@@ -939,9 +1006,7 @@ export function useAppModel(): AppModel {
 }
 
 function toggleString(values: string[], value: string): string[] {
-  return values.includes(value)
-    ? values.filter((item) => item !== value)
-    : [...values, value];
+  return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }
 
 function addString(values: string[], value: string): string[] {
@@ -989,19 +1054,39 @@ async function loadDashboardCourse(course: KnownCourse): Promise<DashboardCourse
       completedLessons: state.completedLessons.filter((path) => visiblePaths.has(path)).length,
       totalLessons: videos.length,
       selectedEntryId: state.selectedEntryId,
-      selectedLessonName: state.selectedEntryId ? courseEntryName(videos.find((entry) => entry.id === state.selectedEntryId)?.name ?? "") || null : null,
+      selectedLessonName: state.selectedEntryId
+        ? courseEntryName(videos.find((entry) => entry.id === state.selectedEntryId)?.name ?? "") ||
+          null
+        : null,
       lessonNames: videos.map((entry) => courseEntryName(entry.name)),
-      bookmarkedLessonNames: videos.filter((entry) => state.bookmarkedLessons.includes(entry.relativePath)).map((entry) => courseEntryName(entry.name)),
+      bookmarkedLessonNames: videos
+        .filter((entry) => state.bookmarkedLessons.includes(entry.relativePath))
+        .map((entry) => courseEntryName(entry.name)),
       noteNames: collectEntriesByKind(entries, "note").map((entry) => courseEntryName(entry.name)),
     };
   } catch {
-    return { ...course, available: false, coverUrl: course.coverPath ? toMediaUrl(course.coverPath) : null, completedLessons: 0, totalLessons: 0, selectedEntryId: null, selectedLessonName: null, lessonNames: [], bookmarkedLessonNames: [], noteNames: [] };
+    return {
+      ...course,
+      available: false,
+      coverUrl: course.coverPath ? toMediaUrl(course.coverPath) : null,
+      completedLessons: 0,
+      totalLessons: 0,
+      selectedEntryId: null,
+      selectedLessonName: null,
+      lessonNames: [],
+      bookmarkedLessonNames: [],
+      noteNames: [],
+    };
   }
 }
 
-function upsertDashboardCourse(courses: DashboardCourse[], next: DashboardCourse): DashboardCourse[] {
-  return [next, ...courses.filter((course) => course.root !== next.root)]
-    .sort((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt));
+function upsertDashboardCourse(
+  courses: DashboardCourse[],
+  next: DashboardCourse,
+): DashboardCourse[] {
+  return [next, ...courses.filter((course) => course.root !== next.root)].sort((a, b) =>
+    b.lastOpenedAt.localeCompare(a.lastOpenedAt),
+  );
 }
 
 function courseName(root: string): string {

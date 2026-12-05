@@ -66,6 +66,7 @@ fn run_desktop() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            commands::assistant::assistant_chat,
             commands::attachments::import_attachment,
             commands::attachments::import_lesson_resources,
             commands::attachments::open_resource,

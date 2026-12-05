@@ -17,5 +17,7 @@ it("shows a fallback when a child render crashes", () => {
     </ErrorBoundary>,
   );
 
-  expect(screen.getByText("Something went wrong. Restart the app or reopen the course folder.")).toBeInTheDocument();
+  expect(
+    screen.getByText("Something went wrong. Restart the app or reopen the course folder."),
+  ).toBeInTheDocument();
 });

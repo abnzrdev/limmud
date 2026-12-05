@@ -58,15 +58,23 @@ it("reports only eligible playback as study activity", async () => {
   tauriRuntime = true;
   courseMediaUrl.mockResolvedValueOnce("http://127.0.0.1/video.mp4");
   const onStudyActivityChange = vi.fn();
-  const { container } = render(<VideoPlayer
-    courseRoot="/tmp/course"
-    selectedEntry={{ id: "lesson", name: "lesson.mp4", relativePath: "lesson.mp4", absolutePath: "/tmp/course/lesson.mp4", kind: "video" }}
-    subtitleEntry={null}
-    resumeTime={0}
-    onProgressChange={() => {}}
-    onEnded={() => {}}
-    onStudyActivityChange={onStudyActivityChange}
-  />);
+  const { container } = render(
+    <VideoPlayer
+      courseRoot="/tmp/course"
+      selectedEntry={{
+        id: "lesson",
+        name: "lesson.mp4",
+        relativePath: "lesson.mp4",
+        absolutePath: "/tmp/course/lesson.mp4",
+        kind: "video",
+      }}
+      subtitleEntry={null}
+      resumeTime={0}
+      onProgressChange={() => {}}
+      onEnded={() => {}}
+      onStudyActivityChange={onStudyActivityChange}
+    />,
+  );
   const video = container.querySelector("video") as HTMLVideoElement;
   await waitFor(() => expect(video).toHaveAttribute("src", "http://127.0.0.1/video.mp4"));
   Object.defineProperty(video, "paused", { configurable: true, value: false });
@@ -76,7 +84,15 @@ it("reports only eligible playback as study activity", async () => {
   fireEvent.seeking(video);
   fireEvent.pause(video);
   fireEvent.ended(video);
-  expect(onStudyActivityChange.mock.calls.map(([active]) => active)).toEqual([false, true, false, true, false, false, false]);
+  expect(onStudyActivityChange.mock.calls.map(([active]) => active)).toEqual([
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false,
+  ]);
 });
 
 it("opens the selected lesson in the system player without changing app state", async () => {
@@ -104,10 +120,7 @@ it("opens the selected lesson in the system player without changing app state", 
   fireEvent.click(screen.getByRole("button", { name: "Open in system player" }));
 
   await waitFor(() =>
-    expect(openLessonExternal).toHaveBeenCalledWith(
-      "/tmp/course",
-      "/tmp/course/week1/lesson.mp4",
-    ),
+    expect(openLessonExternal).toHaveBeenCalledWith("/tmp/course", "/tmp/course/week1/lesson.mp4"),
   );
 });
 
@@ -256,7 +269,9 @@ it("shows a subtitle error when srt conversion fails", async () => {
     />,
   );
 
-  expect(await screen.findByText("Subtitle: lesson.srt (Subtitle failed to load)")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Subtitle: lesson.srt (Subtitle failed to load)"),
+  ).toBeInTheDocument();
 });
 
 it("shows the video error code without exposing its source or path", async () => {
@@ -282,10 +297,7 @@ it("shows the video error code without exposing its source or path", async () =>
 
   const video = container.querySelector("video") as HTMLVideoElement;
   await waitFor(() =>
-    expect(video).toHaveAttribute(
-      "src",
-      "http://127.0.0.1:1234/token/week1/lesson%20one.mp4",
-    ),
+    expect(video).toHaveAttribute("src", "http://127.0.0.1:1234/token/week1/lesson%20one.mp4"),
   );
   Object.defineProperty(video, "error", {
     configurable: true,
@@ -342,7 +354,13 @@ it("accumulates four fractional watch deltas into one recorded second", async ()
   const { container } = render(
     <VideoPlayer
       courseRoot="/tmp/course"
-      selectedEntry={{ id: "lesson", name: "lesson.mp4", relativePath: "lesson.mp4", absolutePath: "/tmp/course/lesson.mp4", kind: "video" }}
+      selectedEntry={{
+        id: "lesson",
+        name: "lesson.mp4",
+        relativePath: "lesson.mp4",
+        absolutePath: "/tmp/course/lesson.mp4",
+        kind: "video",
+      }}
       subtitleEntry={null}
       resumeTime={0}
       onProgressChange={() => {}}
@@ -371,7 +389,13 @@ it("ignores paused time and seek jumps without double-counting after resume", as
   const { container } = render(
     <VideoPlayer
       courseRoot="/tmp/course"
-      selectedEntry={{ id: "lesson", name: "lesson.mp4", relativePath: "lesson.mp4", absolutePath: "/tmp/course/lesson.mp4", kind: "video" }}
+      selectedEntry={{
+        id: "lesson",
+        name: "lesson.mp4",
+        relativePath: "lesson.mp4",
+        absolutePath: "/tmp/course/lesson.mp4",
+        kind: "video",
+      }}
       subtitleEntry={null}
       resumeTime={0}
       onProgressChange={() => {}}
@@ -411,7 +435,13 @@ it("ignores timeupdate events while a seek is still in progress", () => {
   const { container } = render(
     <VideoPlayer
       courseRoot="/tmp/course"
-      selectedEntry={{ id: "lesson", name: "lesson.mp4", relativePath: "lesson.mp4", absolutePath: "/tmp/course/lesson.mp4", kind: "video" }}
+      selectedEntry={{
+        id: "lesson",
+        name: "lesson.mp4",
+        relativePath: "lesson.mp4",
+        absolutePath: "/tmp/course/lesson.mp4",
+        kind: "video",
+      }}
       subtitleEntry={null}
       resumeTime={0}
       onProgressChange={() => {}}
@@ -444,7 +474,13 @@ it("requests persistence flushes on pause, ended, and cleanup", async () => {
   const { container, unmount } = render(
     <VideoPlayer
       courseRoot="/tmp/course"
-      selectedEntry={{ id: "lesson", name: "lesson.mp4", relativePath: "lesson.mp4", absolutePath: "/tmp/course/lesson.mp4", kind: "video" }}
+      selectedEntry={{
+        id: "lesson",
+        name: "lesson.mp4",
+        relativePath: "lesson.mp4",
+        absolutePath: "/tmp/course/lesson.mp4",
+        kind: "video",
+      }}
       subtitleEntry={null}
       resumeTime={0}
       onProgressChange={() => {}}
@@ -469,7 +505,13 @@ it("captures the final fractional interval when playback pauses", async () => {
   const { container } = render(
     <VideoPlayer
       courseRoot="/tmp/course"
-      selectedEntry={{ id: "lesson", name: "lesson.mp4", relativePath: "lesson.mp4", absolutePath: "/tmp/course/lesson.mp4", kind: "video" }}
+      selectedEntry={{
+        id: "lesson",
+        name: "lesson.mp4",
+        relativePath: "lesson.mp4",
+        absolutePath: "/tmp/course/lesson.mp4",
+        kind: "video",
+      }}
       subtitleEntry={null}
       resumeTime={0}
       onProgressChange={() => {}}
@@ -512,9 +554,7 @@ it("ignores a media URL that resolves after its lesson was replaced", async () =
   tauriRuntime = true;
   const oldUrl = deferred<string>();
   const nextUrl = deferred<string>();
-  courseMediaUrl
-    .mockReturnValueOnce(oldUrl.promise)
-    .mockReturnValueOnce(nextUrl.promise);
+  courseMediaUrl.mockReturnValueOnce(oldUrl.promise).mockReturnValueOnce(nextUrl.promise);
 
   const { container, rerender } = renderVideoPlayer(videoEntry("old"));
   const video = container.querySelector("video") as HTMLVideoElement;
@@ -640,7 +680,9 @@ it("shows a recoverable error when automatic playback is rejected", async () => 
 
   fireEvent.canPlay(video);
 
-  expect(await screen.findByText("Playback did not start automatically. Press play to continue.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Playback did not start automatically. Press play to continue."),
+  ).toBeInTheDocument();
 });
 
 it("records playback events without logging URLs or absolute paths", async () => {
@@ -659,16 +701,18 @@ it("records playback events without logging URLs or absolute paths", async () =>
   fireEvent.pause(video);
 
   const records = info.mock.calls.map(([, record]) => record as { event: string });
-  expect(records.map(({ event }) => event)).toEqual(expect.arrayContaining([
-    "source-request",
-    "source-activate",
-    "play",
-    "waiting",
-    "stalled",
-    "seeking",
-    "seeked",
-    "pause",
-  ]));
+  expect(records.map(({ event }) => event)).toEqual(
+    expect.arrayContaining([
+      "source-request",
+      "source-activate",
+      "play",
+      "waiting",
+      "stalled",
+      "seeking",
+      "seeked",
+      "pause",
+    ]),
+  );
   const serialized = JSON.stringify(info.mock.calls);
   expect(serialized).not.toContain("127.0.0.1");
   expect(serialized).not.toContain("/tmp/");
@@ -680,7 +724,9 @@ it("shows Picture-in-Picture only when the current provider supports it", async 
   courseMediaUrl.mockResolvedValue("http://127.0.0.1/lesson.mp4");
   Object.defineProperty(document, "pictureInPictureEnabled", { configurable: true, value: false });
   const unsupported = renderVideoPlayer(videoEntry("lesson"));
-  expect(screen.queryByRole("button", { name: "Enter Picture-in-Picture" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Enter Picture-in-Picture" }),
+  ).not.toBeInTheDocument();
   unsupported.unmount();
 
   Object.defineProperty(document, "pictureInPictureEnabled", { configurable: true, value: true });
@@ -716,7 +762,9 @@ it("reports Picture-in-Picture permission failures without replacing the player"
 
   fireEvent.click(await screen.findByRole("button", { name: "Enter Picture-in-Picture" }));
 
-  expect(await screen.findByText("Picture-in-Picture could not be opened (NotAllowedError).")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Picture-in-Picture could not be opened (NotAllowedError)."),
+  ).toBeInTheDocument();
   expect(container.querySelector("video")).toBe(originalVideo);
 });
 

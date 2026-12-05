@@ -1,0 +1,478 @@
+@use "../../styles/abstracts/tokens" as t;
+
+// Shared controls keep embedded tools consistent with the application chrome.
+:is(.desktop-shell, .study-dialog) :is(h1, h2, h3, h4, h5, h6) {
+  font-family: t.$font-family-ui;
+}
+:is(.desktop-shell, .study-dialog) input::placeholder {
+  font-family: inherit;
+  color: var(--app-muted);
+}
+.desktop-shell
+  :is(
+    .open-course-button,
+    .pane-collapse-button,
+    .tree-entry,
+    .lesson-dock-toolbar button,
+    .rail-more-menu a,
+    .rail-more-menu button,
+    .library-primary,
+    .library-course-menu button
+  ) {
+  border-radius: t.$radius-sm;
+}
+:is(
+    .study-tools,
+    .study-dialog,
+    .study-terminal,
+    .lesson-batch-actions,
+    .notes-actions,
+    .appearance-panel
+  )
+  button {
+  min-height: t.$size-titlebar;
+  padding: t.$space-1 t.$space-2;
+  border: 0;
+  border-radius: t.$radius-sm;
+  background: transparent;
+  color: var(--app-copy);
+  font-family: t.$font-family-ui;
+  font-size: t.$font-small;
+  font-weight: t.$weight-regular;
+}
+:is(
+    .study-tools,
+    .study-dialog,
+    .study-terminal,
+    .lesson-batch-actions,
+    .notes-actions,
+    .appearance-panel
+  )
+  button:hover {
+  background: var(--app-surface-strong);
+}
+:is(.desktop-shell, .study-dialog) {
+  :is(
+    .button-primary,
+    .button-secondary,
+    .icon-button,
+    .timer-actions button,
+    .preset-row button,
+    .custom-timer-row button,
+    .lesson-batch-actions button,
+    .assistant-composer button
+  ) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: t.$space-2;
+    min-height: t.$space-8;
+    padding: t.$space-1 t.$space-3;
+    border: 0;
+    border-radius: t.$radius-sm;
+    box-shadow: none;
+    background: transparent;
+    color: var(--app-copy);
+    font: inherit;
+    font-size: t.$font-small;
+    font-weight: t.$weight-regular;
+    white-space: nowrap;
+  }
+  :is(
+    .button-secondary,
+    .icon-button,
+    .preset-row button,
+    .custom-timer-row button,
+    .lesson-batch-actions button,
+    .assistant-composer button
+  ):hover {
+    background: var(--app-surface-strong);
+  }
+  .button-primary {
+    background: var(--app-accent);
+    color: var(--palette-on-accent);
+  }
+  .button-primary:hover {
+    filter: brightness(t.$brightness-hover);
+  }
+  .icon-button {
+    width: t.$space-8;
+    height: t.$space-8;
+    padding: t.$space-1;
+    color: var(--app-muted);
+    flex-shrink: 0;
+  }
+  :is(button, input, textarea):disabled {
+    cursor: default;
+    opacity: t.$opacity--45;
+  }
+  :is(
+    .todo-input,
+    .timer-input,
+    .material-search,
+    .dictionary-search,
+    .assistant-settings input,
+    .assistant-composer textarea,
+    .appearance-panel textarea
+  ) {
+    min-height: t.$space-8;
+    padding: t.$space-2 t.$space-3;
+    border: t.$size-1px solid var(--app-border);
+    border-radius: t.$radius-sm;
+    background: var(--app-bg);
+    color: var(--app-copy);
+    box-shadow: none;
+    font-family: t.$font-family-ui;
+    font-size: t.$font-small;
+  }
+  :is(.material-search, .dictionary-search) input {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--app-copy);
+    font: inherit;
+  }
+}
+
+.assistant-composer button[type="submit"] {
+  background: var(--app-accent);
+  color: var(--palette-on-accent);
+}
+.assistant-composer button[type="submit"]:hover {
+  filter: brightness(t.$brightness-hover);
+}
+
+.study-terminal {
+  .course-terminal {
+    border: 0;
+    border-radius: 0;
+    background: var(--app-bg);
+  }
+  .terminal-header {
+    min-height: t.$space-8;
+    padding: 0 t.$space-2;
+    background: transparent;
+    border-bottom: t.$size-1px solid var(--app-border);
+  }
+  .terminal-location {
+    flex: 1;
+    min-width: 0;
+    gap: t.$space-2;
+    font-size: t.$font-caption;
+  }
+  .terminal-location code {
+    color: var(--app-muted);
+    font-family: t.$font-family-code;
+    font-size: inherit;
+  }
+  .terminal-count {
+    border: 0;
+    padding: 0;
+    color: var(--app-muted);
+    font-size: inherit;
+  }
+  .terminal-grid {
+    padding: 0;
+    gap: t.$size-1px;
+    background: var(--app-border);
+  }
+  .terminal-instance {
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    background: var(--app-bg);
+  }
+  .terminal-instance--active {
+    border: 0;
+    box-shadow: none;
+  }
+  .terminal-pane-header {
+    min-height: t.$space-8;
+    padding: 0 t.$space-2;
+    border: 0;
+    background: var(--app-bg);
+  }
+  .terminal-pane-title {
+    min-height: t.$space-8;
+    padding: t.$space-1 t.$space-2;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--app-muted);
+    font: inherit;
+    font-size: t.$font-small;
+  }
+  .terminal-pane-title[aria-pressed="true"] {
+    background: transparent;
+    color: var(--app-copy);
+    box-shadow: inset 0 (0 - t.$size-2px) var(--app-accent);
+  }
+  :is(.terminal-workspace-actions, .terminal-pane-actions) {
+    gap: t.$space-1;
+  }
+  :is(.terminal-workspace-actions, .terminal-pane-actions) .icon-button {
+    width: t.$size-titlebar;
+    height: t.$size-titlebar;
+    min-height: t.$size-titlebar;
+    padding: t.$space-1;
+    border: 0;
+    background: transparent;
+    color: var(--app-muted);
+  }
+  :is(.terminal-workspace-actions, .terminal-pane-actions) .icon-button:hover {
+    background: var(--app-surface-strong);
+    color: var(--app-copy);
+  }
+  .terminal-instance .terminal-status {
+    padding: t.$space-1 t.$space-3;
+    color: var(--app-muted);
+    font-size: t.$font-caption;
+  }
+  .terminal-instance[data-state="failed"] .terminal-status {
+    color: t.$color-error-readable;
+  }
+  .terminal-instance[data-state="idle"] .terminal-screen {
+    visibility: hidden;
+  }
+  .terminal-instance .terminal-screen {
+    font-family: t.$font-family-code;
+    font-size: t.$size-13px;
+  }
+  .terminal-start {
+    min-height: t.$space-8;
+    padding: t.$space-2 t.$space-4;
+    border-radius: t.$radius-sm;
+    font-size: t.$font-small;
+  }
+}
+
+.study-tools {
+  .panel-section:not(.study-stats) {
+    display: block;
+  }
+  .panel-title-row {
+    min-height: t.$space-8;
+    gap: t.$space-2;
+    margin-bottom: t.$space-3;
+  }
+  .panel-title-row > .panel-title {
+    display: none;
+  }
+  .panel-title-row > button {
+    margin-left: auto;
+  }
+  .timer-readout {
+    font-variant-numeric: tabular-nums;
+  }
+  .timer-actions {
+    display: flex;
+    gap: t.$space-2;
+    margin-bottom: t.$space-4;
+  }
+  .timer-actions button {
+    flex: 1;
+    border-radius: t.$radius-sm;
+  }
+  .preset-row {
+    display: flex;
+    gap: t.$space-1;
+    padding: t.$space-1;
+    border-radius: t.$radius-sm;
+    background: var(--app-panel-bg);
+  }
+  .preset-row button {
+    flex: 1;
+    border: 0;
+    color: var(--app-muted);
+  }
+  .preset-row button.is-active {
+    color: var(--app-copy);
+    background: var(--app-surface-strong);
+  }
+  .custom-timer-row {
+    gap: t.$space-2;
+    margin-top: t.$space-3;
+  }
+  .custom-timer-row input {
+    min-width: 0;
+    width: 100%;
+  }
+  :is(.timer-validation, .timer-complete-message, .material-empty) {
+    color: var(--app-muted);
+    font-size: t.$font-small;
+  }
+  .course-materials :is(h4, h5) {
+    margin: t.$space-4 0 t.$space-2;
+    color: var(--app-muted);
+    font-size: t.$font-small;
+    font-weight: t.$weight-medium;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .material-group {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .material-row {
+    width: 100%;
+    padding: t.$space-3 0;
+    border: 0;
+    border-bottom: t.$size-1px solid var(--app-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--app-copy);
+  }
+  .material-row:hover {
+    background: var(--app-panel-bg);
+  }
+  .material-row strong {
+    font-size: t.$font-small;
+    font-weight: t.$weight-regular;
+  }
+  .material-row small {
+    font-size: t.$font-caption;
+    color: var(--app-muted);
+  }
+  .detail-list {
+    padding: 0;
+    margin: t.$space-3 0;
+    list-style: none;
+  }
+  .detail-list li {
+    padding: t.$space-3 0;
+    border: 0;
+    border-bottom: t.$size-1px solid var(--app-border);
+    border-radius: 0;
+    background: transparent;
+    font-size: t.$font-small;
+  }
+  .todo-row {
+    display: flex;
+    align-items: center;
+    gap: t.$space-3;
+  }
+  .todo-row input {
+    accent-color: var(--app-accent);
+  }
+  .study-stats {
+    display: grid;
+    gap: t.$space-3;
+  }
+  .study-stats > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: t.$space-3 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    border-bottom: t.$size-1px solid var(--app-border);
+  }
+  .study-stats strong {
+    font-size: t.$font-heading;
+    font-weight: t.$weight-regular;
+    color: var(--app-copy);
+  }
+  .study-stats :is(span, p) {
+    margin: 0;
+    color: var(--app-muted);
+    font-size: t.$font-small;
+  }
+}
+
+.study-workspace .notes-actions .notes-save-button {
+  background: transparent;
+  color: var(--app-copy);
+}
+.study-workspace .notes-actions .notes-save-button:hover {
+  background: var(--app-surface-strong);
+}
+.study-workspace .notes-recovery-status {
+  border-radius: t.$radius-sm;
+  background: var(--app-panel-bg);
+  color: var(--app-copy);
+  font-size: t.$font-small;
+}
+
+.dictionary-popup {
+  .dictionary-empty {
+    padding: t.$space-5;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .dictionary-header {
+    justify-content: flex-end;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    margin-bottom: t.$space-3;
+  }
+  .dictionary-header :is(h2, .icon-button) {
+    display: none;
+  }
+  .dictionary-installed {
+    color: var(--app-muted);
+    font-size: t.$font-caption;
+  }
+  .dictionary-scroll {
+    padding: 0;
+  }
+  .dictionary-result {
+    padding: t.$space-3;
+    border: 0;
+    border-bottom: t.$size-1px solid var(--app-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--app-copy);
+  }
+  .dictionary-result[aria-selected="true"] {
+    background: var(--app-surface-strong);
+  }
+  :is(.dictionary-definition-card, .dictionary-card) {
+    padding: t.$space-3 0;
+    border: 0;
+    border-bottom: t.$size-1px solid var(--app-border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .dictionary-definition-card::before,
+  .dictionary-definition-card::after {
+    display: none;
+  }
+  :is(.dictionary-entry-header h2, .dictionary-entry h3, .dictionary-vocabulary h3) {
+    color: var(--app-copy);
+    font-family: t.$font-family-ui;
+    font-weight: t.$weight-medium;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :is(.dictionary-definition, .dictionary-example, .dictionary-result span) {
+    font-family: t.$font-family-ui;
+    font-size: t.$font-body;
+  }
+  .dictionary-example {
+    color: var(--app-muted);
+  }
+}
+
+.navigation-rail .appearance-panel {
+  border-radius: t.$radius-lg;
+  font-family: t.$font-family-ui;
+  font-size: t.$font-small;
+  button {
+    border: 0;
+    border-radius: t.$radius-sm;
+    background: var(--app-surface-strong);
+    color: var(--app-copy);
+  }
+  button:hover {
+    background: var(--app-control-bg-hover);
+  }
+  .appearance-heading strong {
+    font-weight: t.$weight-medium;
+  }
+}

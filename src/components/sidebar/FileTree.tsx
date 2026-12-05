@@ -8,6 +8,9 @@ interface FileTreeProps {
   selectedId?: string;
   completedLessonPaths?: string[];
   bookmarkedLessonPaths?: string[];
+  selection?: string[];
+  onSelectionChange?: (path: string, selected: boolean) => void;
+  onSetLessonDone?: (path: string, done: boolean) => void;
 }
 
 export function FileTree({
@@ -16,6 +19,9 @@ export function FileTree({
   selectedId,
   completedLessonPaths = [],
   bookmarkedLessonPaths = [],
+  selection,
+  onSelectionChange,
+  onSetLessonDone,
 }: FileTreeProps) {
   const visibleEntries = visibleCourseEntries(entries);
 
@@ -23,20 +29,43 @@ export function FileTree({
     <ul className="sidebar-list">
       {visibleEntries.map((entry) => (
         <li key={entry.id}>
-          <button
-            className={`tree-entry tree-entry-${entry.kind === "directory" ? "folder" : "video"}${entry.id === selectedId ? " tree-entry-selected" : ""}`}
-            type="button"
-            onClick={() => onSelect(entry)}
-            title={entry.relativePath || entry.name}
-          >
-            <span className="tree-entry-label">{courseEntryDisplayName(entry)}</span>
-            {entry.kind === "video" && completedLessonPaths.includes(entry.relativePath) ? (
-              <CheckCircle2 className="tree-entry-icon" aria-label="Done" />
+          <div className="tree-row">
+            <button
+              className={`tree-entry tree-entry-${entry.kind === "directory" ? "folder" : "video"}${entry.id === selectedId ? " tree-entry-selected" : ""}`}
+              type="button"
+              onClick={() => onSelect(entry)}
+              title={entry.relativePath || entry.name}
+            >
+              <span className="tree-entry-label">{courseEntryDisplayName(entry)}</span>
+              {entry.kind === "video" && completedLessonPaths.includes(entry.relativePath) ? (
+                <CheckCircle2 className="tree-entry-icon" aria-label="Done" />
+              ) : null}
+              {entry.kind === "video" && bookmarkedLessonPaths.includes(entry.relativePath) ? (
+                <Bookmark className="tree-entry-icon" aria-label="Bookmarked" />
+              ) : null}
+            </button>
+            {entry.kind === "video" && (selection || onSetLessonDone) ? (
+              <input
+                type="checkbox"
+                className="lesson-check"
+                aria-label={
+                  selection
+                    ? `Select ${courseEntryDisplayName(entry)}`
+                    : `Mark ${courseEntryDisplayName(entry)} done`
+                }
+                checked={
+                  selection
+                    ? selection.includes(entry.relativePath)
+                    : completedLessonPaths.includes(entry.relativePath)
+                }
+                onChange={(event) =>
+                  selection
+                    ? onSelectionChange?.(entry.relativePath, event.target.checked)
+                    : onSetLessonDone?.(entry.relativePath, event.target.checked)
+                }
+              />
             ) : null}
-            {entry.kind === "video" && bookmarkedLessonPaths.includes(entry.relativePath) ? (
-              <Bookmark className="tree-entry-icon" aria-label="Bookmarked" />
-            ) : null}
-          </button>
+          </div>
           {entry.children?.length ? (
             <div className="tree-children">
               <FileTree
@@ -45,6 +74,9 @@ export function FileTree({
                 selectedId={selectedId}
                 completedLessonPaths={completedLessonPaths}
                 bookmarkedLessonPaths={bookmarkedLessonPaths}
+                selection={selection}
+                onSelectionChange={onSelectionChange}
+                onSetLessonDone={onSetLessonDone}
               />
             </div>
           ) : null}

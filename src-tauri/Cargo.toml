@@ -30,6 +30,7 @@ portable-pty = "0.9"
 tauri-plugin-clipboard-manager = "2"
 rusqlite = { version = "0.40.1", features = ["bundled"] }
 fs2 = "0.4"
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-saf-course = { path = "plugins/tauri-plugin-saf-course" }

@@ -1,5 +1,33 @@
 import type { CourseEntry } from "../types/course";
 
+export function relatedLessonMaterials(videoPath: string, entries: CourseEntry[]): CourseEntry[] {
+  const normalize = (path: string) =>
+    path.replace(/\\/g, "/").normalize("NFKC").toLocaleLowerCase();
+  const video = normalize(videoPath);
+  const parent = video.slice(0, video.lastIndexOf("/") + 1);
+  const stem = video.slice(parent.length).replace(/\.[^.]+$/, "");
+  const lessonNumber = stem.match(/^(\d+)(?=\D|$)/)?.[1];
+
+  return entries.filter((entry) => {
+    if (
+      entry.kind !== "note" &&
+      !(entry.kind === "other" && /\.(md|markdown|txt|py)$/i.test(entry.name))
+    )
+      return false;
+    const path = normalize(entry.relativePath);
+    if (path.slice(0, path.lastIndexOf("/") + 1) !== parent) return false;
+    const materialStem = path
+      .slice(parent.length)
+      .replace(/\.[^.]+$/, "")
+      .replace(/\.notes$/, "");
+    const materialNumber = materialStem.match(/^(\d+)(?=\D|$)/)?.[1];
+    return (
+      materialStem === stem ||
+      Boolean(lessonNumber && materialNumber && Number(lessonNumber) === Number(materialNumber))
+    );
+  });
+}
+
 export function findFirstVideo(entries: CourseEntry[]): CourseEntry | null {
   for (const entry of entries) {
     if (entry.kind === "video") {
@@ -88,10 +116,10 @@ export function courseEntryDisplayName(entry: CourseEntry): string {
 export function findNextVideo(entries: CourseEntry[], selectedId: string): CourseEntry | null {
   const videos = collectVideoEntries(entries);
   const currentIndex = videos.findIndex((entry) => entry.id === selectedId);
-  return currentIndex >= 0 ? videos[currentIndex + 1] ?? null : null;
+  return currentIndex >= 0 ? (videos[currentIndex + 1] ?? null) : null;
 }
 
-function collectVideoEntries(entries: CourseEntry[]): CourseEntry[] {
+export function collectVideoEntries(entries: CourseEntry[]): CourseEntry[] {
   const videos: CourseEntry[] = [];
 
   for (const entry of entries) {

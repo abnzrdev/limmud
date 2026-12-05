@@ -1,7 +1,15 @@
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
-import { AlertTriangle, BookOpen, Copy, FolderOpen, RefreshCw, RotateCcw, Save } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  Copy,
+  FolderOpen,
+  RefreshCw,
+  RotateCcw,
+  Save,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { notesEditorTheme } from "../../lib/notesEditorTheme";
 import { resolvePrimaryNotePath } from "../../lib/notePath";
@@ -9,6 +17,7 @@ import type { SaveNoteError } from "../../lib/tauri";
 import type { CourseEntry } from "../../types/course";
 
 interface NotesTabsProps {
+  courseRoot?: string | null;
   lessonPath?: string | null;
   lessonEntries: CourseEntry[];
   noteBody: string;
@@ -23,9 +32,14 @@ interface NotesTabsProps {
   onRefreshCourse?: () => void;
   isRefreshingCourse?: boolean;
   onOpenLessonFolder?: () => void;
+  requestedPath?: string;
 }
 
-export function NotesTabs({
+export function NotesTabs(props: NotesTabsProps) {
+  return <CourseNotesTabs key={props.courseRoot ?? ""} {...props} />;
+}
+
+function CourseNotesTabs({
   lessonPath = null,
   lessonEntries,
   noteBody,
@@ -40,12 +54,16 @@ export function NotesTabs({
   onRefreshCourse,
   isRefreshingCourse = false,
   onOpenLessonFolder,
+  requestedPath,
 }: NotesTabsProps) {
   const tabs = useMemo(() => {
     const editable = lessonEntries.filter((entry) => isEditableText(entry.name));
     const primaryPath = lessonPath
-      ? resolvePrimaryNotePath(lessonPath, editable.map((entry) => entry.relativePath))
-      : editable[0]?.relativePath ?? "notes.md";
+      ? resolvePrimaryNotePath(
+          lessonPath,
+          editable.map((entry) => entry.relativePath),
+        )
+      : (editable[0]?.relativePath ?? "notes.md");
     const primary = editable.find((entry) => entry.relativePath === primaryPath) ?? {
       id: primaryPath,
       name: fileName(primaryPath),
@@ -57,28 +75,41 @@ export function NotesTabs({
   }, [lessonEntries, lessonPath]);
   const primaryPath = tabs[0].relativePath;
   const [selectedPath, setSelectedPath] = useState(primaryPath);
-  const [drafts, setDrafts] = useState<Record<string, { body: string; status: NotesTabsProps["noteSaveStatus"] }>>({
+  const [drafts, setDrafts] = useState<
+    Record<string, { body: string; status: NotesTabsProps["noteSaveStatus"] }>
+  >({
     [primaryPath]: { body: noteBody, status: noteSaveStatus },
   });
   const previousLessonRef = useRef(lessonPath);
   const pendingSaveRef = useRef<number | null>(null);
+  const pendingFlushRef = useRef<(() => void) | null>(null);
   const editorRef = useRef<EditorView | null>(null);
 
   useEffect(() => {
     if (previousLessonRef.current !== lessonPath) {
       previousLessonRef.current = lessonPath;
       setSelectedPath(primaryPath);
-      setDrafts((current) => ({ ...current, [primaryPath]: { body: noteBody, status: noteSaveStatus } }));
+      setDrafts((current) => ({
+        ...current,
+        [primaryPath]: { body: noteBody, status: noteSaveStatus },
+      }));
     }
   }, [lessonPath, noteBody, noteSaveStatus, primaryPath]);
   useEffect(() => {
-    setDrafts((current) => current[primaryPath]?.status === "unsaved"
-      ? current
-      : { ...current, [primaryPath]: { body: noteBody, status: noteSaveStatus } });
+    setDrafts((current) =>
+      current[primaryPath]?.status === "unsaved"
+        ? current
+        : { ...current, [primaryPath]: { body: noteBody, status: noteSaveStatus } },
+    );
   }, [noteBody, noteSaveStatus, primaryPath]);
-  useEffect(() => () => {
-    if (pendingSaveRef.current !== null) window.clearTimeout(pendingSaveRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (pendingSaveRef.current !== null) window.clearTimeout(pendingSaveRef.current);
+      // Finish the captured course's write before discarding its editor cache.
+      pendingFlushRef.current?.();
+    },
+    [],
+  );
   const lookupSelection = () => {
     const view = editorRef.current;
     if (!view) return;
@@ -89,7 +120,12 @@ export function NotesTabs({
   useEffect(() => {
     if (!onLookupSelection) return;
     const keydown = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "l" && editorRef.current?.hasFocus) {
+      if (
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "l" &&
+        editorRef.current?.hasFocus
+      ) {
         event.preventDefault();
         lookupSelection();
       }
@@ -98,8 +134,12 @@ export function NotesTabs({
     return () => window.removeEventListener("keydown", keydown);
   });
 
-  const activeDraft = drafts[selectedPath] ?? { body: selectedPath === primaryPath ? noteBody : "", status: "saved" as const };
-  const selectedWasRemoved = selectedPath !== primaryPath && !tabs.some((tab) => tab.relativePath === selectedPath);
+  const activeDraft = drafts[selectedPath] ?? {
+    body: selectedPath === primaryPath ? noteBody : "",
+    status: "saved" as const,
+  };
+  const selectedWasRemoved =
+    selectedPath !== primaryPath && !tabs.some((tab) => tab.relativePath === selectedPath);
 
   const selectTab = async (path: string) => {
     setSelectedPath(path);
@@ -116,13 +156,21 @@ export function NotesTabs({
     }
     window.requestAnimationFrame(() => editorRef.current?.focus());
   };
+  useEffect(() => {
+    if (requestedPath && tabs.some((tab) => tab.relativePath === requestedPath))
+      void selectTab(requestedPath);
+  }, [requestedPath]);
 
   const handleNoteChange = (value: string) => {
     setDrafts((current) => ({ ...current, [selectedPath]: { body: value, status: "unsaved" } }));
     if (selectedPath === primaryPath) onNoteChange(value);
     if (pendingSaveRef.current !== null) window.clearTimeout(pendingSaveRef.current);
-    pendingSaveRef.current = window.setTimeout(() => {
+    pendingFlushRef.current = () => {
       void saveDraft(selectedPath, value);
+    };
+    pendingSaveRef.current = window.setTimeout(() => {
+      pendingFlushRef.current?.();
+      pendingFlushRef.current = null;
       pendingSaveRef.current = null;
     }, 1000);
   };
@@ -143,9 +191,16 @@ export function NotesTabs({
 
   const navigateTabs = (key: string) => {
     const current = tabs.findIndex((tab) => tab.relativePath === selectedPath);
-    const next = key === "Home" ? 0 : key === "End" ? tabs.length - 1
-      : key === "ArrowRight" ? (current + 1) % tabs.length
-        : key === "ArrowLeft" ? (current - 1 + tabs.length) % tabs.length : -1;
+    const next =
+      key === "Home"
+        ? 0
+        : key === "End"
+          ? tabs.length - 1
+          : key === "ArrowRight"
+            ? (current + 1) % tabs.length
+            : key === "ArrowLeft"
+              ? (current - 1 + tabs.length) % tabs.length
+              : -1;
     if (next >= 0) void selectTab(tabs[next].relativePath);
   };
 
@@ -153,61 +208,120 @@ export function NotesTabs({
     <section className="workspace-notes" aria-label="Lesson notes">
       <div className="notes-panel">
         <div className="notes-header">
-          <div className="note-tabs" role="tablist" aria-label="Lesson note files" onKeyDown={(event) => navigateTabs(event.key)}>
+          <div
+            className="note-tabs"
+            role="tablist"
+            aria-label="Lesson note files"
+            onKeyDown={(event) => navigateTabs(event.key)}
+          >
             {tabs.map((entry) => {
               const status = drafts[entry.relativePath]?.status;
-              return <button
-                className={`note-tab${entry.relativePath === selectedPath ? " note-tab-active" : ""}`}
-                key={entry.relativePath}
-                type="button"
-                role="tab"
-                aria-selected={entry.relativePath === selectedPath}
-                aria-controls="notes-editor-panel"
-                title={parentPath(entry.relativePath)}
-                onClick={() => void selectTab(entry.relativePath)}
-              >
-                {entry.name}{status === "unsaved" || status === "failed" ? <span aria-label="Unsaved"> • Unsaved</span> : null}
-              </button>;
+              return (
+                <button
+                  className={`note-tab${entry.relativePath === selectedPath ? " note-tab-active" : ""}`}
+                  key={entry.relativePath}
+                  type="button"
+                  role="tab"
+                  aria-selected={entry.relativePath === selectedPath}
+                  aria-controls="notes-editor-panel"
+                  title={entry.relativePath}
+                  onClick={() => void selectTab(entry.relativePath)}
+                >
+                  {entry.name}
+                  {status === "unsaved" || status === "failed" ? (
+                    <span aria-label="Unsaved"> • Unsaved</span>
+                  ) : null}
+                </button>
+              );
             })}
           </div>
           <div className="notes-actions">
-            {onLookupSelection ? <button type="button" className="button-secondary" onClick={lookupSelection}><BookOpen aria-hidden="true" /> Look up in Dictionary</button> : null}
+            {onLookupSelection ? (
+              <button
+                type="button"
+                className="button-secondary notes-lookup"
+                aria-label="Look up in Dictionary"
+                title="Look up selection · Ctrl+Shift+L"
+                onClick={lookupSelection}
+              >
+                <BookOpen aria-hidden="true" />
+                <span>Look up selection</span>
+              </button>
+            ) : null}
             <span className={`notes-save-status notes-save-status-${activeDraft.status}`}>
               {saveStatusLabel(activeDraft.status)}
             </span>
-            <button className="notes-save-button button-primary" type="button" onClick={() => void saveDraft()}>
-              <Save aria-hidden="true" /> Save Notes
+            <button
+              className="notes-save-button button-primary"
+              type="button"
+              aria-label="Save Notes"
+              onClick={() => void saveDraft()}
+            >
+              <Save aria-hidden="true" /> Save
             </button>
           </div>
         </div>
-        {recoveredUnsavedDraft ? <p className="notes-recovery-status">Recovered unsaved draft</p> : null}
-        {selectedWasRemoved ? <p className="notes-recovery-status" role="alert">This note was removed during refresh: {selectedPath}. Its draft remains in the editor.</p> : null}
+        {recoveredUnsavedDraft ? (
+          <p className="notes-recovery-status">Recovered unsaved draft</p>
+        ) : null}
+        {selectedWasRemoved ? (
+          <p className="notes-recovery-status" role="alert">
+            This note was removed during refresh: {selectedPath}. Its draft remains in the editor.
+          </p>
+        ) : null}
         {noteSaveError ? (
           <div className="notes-save-error" role="alert">
             <AlertTriangle aria-hidden="true" />
             <div>
               <strong>{errorHeading(noteSaveError)}</strong>
               <p>{errorExplanation(noteSaveError)}</p>
-              <p><span>Folder:</span> <code>{noteSaveError.parentPath}</code></p>
+              <p>
+                <span>Folder:</span> <code>{noteSaveError.parentPath}</code>
+              </p>
               <p>Your note is still available in the editor.</p>
               <div className="notes-error-actions">
                 <button type="button" className="button-secondary" onClick={() => void saveDraft()}>
                   <RotateCcw aria-hidden="true" /> Retry
                 </button>
-                <button type="button" className="button-secondary" onClick={() => void copyText(activeDraft.body)}>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => void copyText(activeDraft.body)}
+                >
                   <Copy aria-hidden="true" /> Copy Notes
                 </button>
-                <button type="button" className="icon-button" aria-label="Copy lesson folder path" title="Copy folder path" onClick={() => void copyText(noteSaveError.parentPath)}>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Copy lesson folder path"
+                  title="Copy folder path"
+                  onClick={() => void copyText(noteSaveError.parentPath)}
+                >
                   <Copy aria-hidden="true" />
                 </button>
                 {onOpenLessonFolder ? (
-                  <button type="button" className="icon-button" aria-label="Open lesson folder" title="Open lesson folder" onClick={onOpenLessonFolder}>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Open lesson folder"
+                    title="Open lesson folder"
+                    onClick={onOpenLessonFolder}
+                  >
                     <FolderOpen aria-hidden="true" />
                   </button>
                 ) : null}
                 {onRefreshCourse ? (
-                  <button type="button" className="button-secondary" disabled={isRefreshingCourse} onClick={onRefreshCourse}>
-                    <RefreshCw aria-hidden="true" className={isRefreshingCourse ? "is-spinning" : undefined} /> Refresh Course
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    disabled={isRefreshingCourse}
+                    onClick={onRefreshCourse}
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={isRefreshingCourse ? "is-spinning" : undefined}
+                    />{" "}
+                    Refresh Course
                   </button>
                 ) : null}
               </div>
@@ -215,6 +329,7 @@ export function NotesTabs({
           </div>
         ) : null}
         <CodeMirror
+          theme="none"
           id="notes-editor-panel"
           className="notes-editor"
           value={activeDraft.body}
@@ -222,7 +337,9 @@ export function NotesTabs({
           extensions={[markdown(), EditorView.lineWrapping, notesEditorTheme]}
           basicSetup={{ foldGutter: false, highlightActiveLine: false }}
           onChange={handleNoteChange}
-          onCreateEditor={(view) => { editorRef.current = view; }}
+          onCreateEditor={(view) => {
+            editorRef.current = view;
+          }}
         />
       </div>
     </section>
@@ -231,7 +348,7 @@ export function NotesTabs({
 
 function isEditableText(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower.endsWith(".md") || lower.endsWith(".txt") || lower.endsWith(".py");
+  return /\.(?:md|markdown|txt|py)$/.test(lower);
 }
 
 function fileName(path: string): string {
@@ -239,30 +356,27 @@ function fileName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
-function parentPath(path: string): string {
-  const parts = path.replace(/\\/g, "/").split("/");
-  return parts.slice(0, -1).join("/") || ".";
-}
-
 function readableError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 export function trimLookupText(value: string): string {
-  return value.trim().replace(/^[^\p{L}\p{N}'’\-]+|[^\p{L}\p{N}'’\-]+$/gu, "");
+  return value.trim().replace(/^[^\p{L}\p{N}'’-]+|[^\p{L}\p{N}'’-]+$/gu, "");
 }
 
 function errorHeading(error: SaveNoteError): string {
   return error.kind === "permissionDenied" || error.kind === "readOnlyFilesystem"
     ? "Cannot save beside this lesson"
-    : error.kind === "lessonMissing" || error.kind === "parentMissing" || error.kind === "invalidPath"
+    : error.kind === "lessonMissing" ||
+        error.kind === "parentMissing" ||
+        error.kind === "invalidPath"
       ? "This lesson path is no longer available"
       : "Cannot save this note";
 }
 
 function errorExplanation(error: SaveNoteError): string {
   return error.kind === "permissionDenied" || error.kind === "readOnlyFilesystem"
-    ? "The lesson folder is read-only, so Limmud cannot create the notes file."
+    ? "The lesson folder is read-only, so the notes file cannot be created."
     : error.message;
 }
 
@@ -271,5 +385,11 @@ async function copyText(value: string): Promise<void> {
 }
 
 function saveStatusLabel(status: NotesTabsProps["noteSaveStatus"]): string {
-  return status === "unsaved" ? "Unsaved changes" : status === "saving" ? "Saving..." : status === "failed" ? "Save failed" : "Saved";
+  return status === "unsaved"
+    ? "Unsaved changes"
+    : status === "saving"
+      ? "Saving..."
+      : status === "failed"
+        ? "Save failed"
+        : "Saved";
 }

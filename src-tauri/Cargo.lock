@@ -2101,6 +2101,7 @@ version = "0.1.0"
 dependencies = [
  "fs2",
  "portable-pty",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",

@@ -1,7 +1,8 @@
 import { EditorView } from "@codemirror/view";
 
 export const notesEditorTheme = EditorView.theme({
-  "&": { caretColor: "var(--editor-caret)" },
+  "&": { caretColor: "var(--editor-caret)", backgroundColor: "var(--app-panel-bg)", color: "var(--app-copy)" },
+  ".cm-gutters": { backgroundColor: "var(--app-panel-bg)", color: "var(--app-muted)", borderRightColor: "var(--app-border)" },
   ".cm-content": { caretColor: "var(--editor-caret)" },
   ".cm-cursor, .cm-dropCursor": {
     borderLeftColor: "var(--editor-caret)",

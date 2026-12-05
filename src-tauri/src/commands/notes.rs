@@ -97,7 +97,7 @@ fn resolve_editable_text_file(course_root: &str, relative_path: &str) -> Result<
                 .and_then(|value| value.to_str())
                 .map(str::to_ascii_lowercase)
                 .as_deref(),
-            Some("md" | "txt" | "py")
+            Some("md" | "markdown" | "txt" | "py")
         )
     };
     if !supported(relative) {
@@ -364,6 +364,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "second");
+        let markdown = course.join("unit/readme.markdown");
+        fs::write(&markdown, "# Reading").unwrap();
+        assert_eq!(read_editable_text_file(course.to_string_lossy().into_owned(), "unit/readme.markdown".into()).unwrap(), "# Reading");
+        write_editable_text_file(course.to_string_lossy().into_owned(), "unit/readme.markdown".into(), "# Updated".into()).unwrap();
+        assert_eq!(fs::read_to_string(markdown).unwrap(), "# Updated");
         fs::remove_dir_all(course).unwrap();
     }
 

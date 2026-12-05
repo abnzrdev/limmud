@@ -1,0 +1,154 @@
+@use "../../styles/abstracts/tokens" as t;
+
+.appearance-control {
+  position: relative;
+  color: var(--app-copy);
+  font: #{t.$size-13px}/#{t.$leading-1-45} t.$font-ui;
+}
+.appearance-control summary {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$size-7px;
+  min-height: t.$size-36px;
+  padding: t.$size-7px t.$size-10px;
+  border: t.$size-1px solid var(--app-border);
+  border-radius: t.$radius-6px;
+  background: var(--app-control-bg);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+.appearance-control summary::-webkit-details-marker {
+  display: none;
+}
+.appearance-control summary:focus-visible,
+.appearance-control :is(button, textarea, a):focus-visible {
+  outline: t.$size-2px solid var(--app-accent);
+  outline-offset: t.$size-3px;
+}
+.appearance-control summary:hover {
+  background: var(--app-control-bg-hover);
+}
+.appearance-control svg {
+  width: t.$space-4;
+  height: t.$space-4;
+}
+.appearance-panel {
+  position: absolute;
+  z-index: t.$layer-overlay;
+  right: 0;
+  top: calc(100% + t.$size-10px);
+  width: min(t.$size-360px, calc(t.$viewport-100vw - t.$space-8));
+  max-height: min(t.$size-640px, calc(t.$viewport-100dvh - t.$size-100px));
+  overflow-y: auto;
+  padding: t.$size-18px;
+  border: t.$size-1px solid var(--app-border);
+  border-radius: t.$radius-10px;
+  background: var(--app-panel-bg);
+  color: var(--app-copy);
+  box-shadow: 0 t.$space-4 t.$space-12 t.$color-shadow-popover;
+  white-space: normal;
+}
+.appearance-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: t.$space-3;
+  margin-bottom: t.$space-4;
+}
+.appearance-panel button {
+  min-height: t.$size-36px;
+  padding: t.$size-7px t.$size-10px;
+  border: t.$size-1px solid var(--app-border);
+  border-radius: t.$radius-6px;
+  background: var(--app-control-bg);
+  color: var(--app-copy);
+  font: inherit;
+  cursor: pointer;
+}
+.palette-presets {
+  display: grid;
+  grid-template-columns: repeat(t.$columns-2, minmax(0, t.$fraction-1fr));
+  gap: t.$space-2;
+  margin-bottom: t.$space-5;
+}
+.palette-choice {
+  position: relative;
+  display: grid;
+  gap: t.$size-7px;
+  padding: t.$space-2;
+  text-align: left;
+  border: t.$size-2px solid transparent;
+  border-radius: t.$radius-6px;
+  background: var(--app-surface-strong);
+  cursor: pointer;
+}
+.palette-choice input {
+  position: absolute;
+  width: t.$size-1px;
+  height: t.$size-1px;
+  opacity: 0;
+}
+.palette-choice:has(input:checked) {
+  border-color: var(--app-accent);
+}
+.palette-choice:has(input:focus-visible) {
+  outline: t.$size-2px solid var(--app-accent);
+  outline-offset: t.$size-3px;
+}
+.palette-swatches {
+  display: flex;
+  height: t.$size-26px;
+  overflow: hidden;
+  border-radius: t.$radius-sm;
+}
+.palette-swatches i {
+  flex: 1;
+}
+.appearance-panel form {
+  display: grid;
+  gap: t.$space-2;
+}
+.appearance-panel textarea {
+  width: 100%;
+  padding: t.$space-2;
+  border: t.$size-1px solid var(--app-border);
+  border-radius: t.$radius-5px;
+  background: var(--app-bg);
+  color: var(--app-copy);
+  font:
+    #{t.$space-3}/#{t.$leading-1-6} ui-monospace,
+    monospace;
+  resize: vertical;
+}
+.appearance-panel p {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: t.$font-small;
+}
+.appearance-panel a {
+  color: var(--app-accent);
+}
+.appearance-panel [role="alert"] {
+  color: var(--app-copy);
+}
+:root[data-palette][data-theme] .library-shell {
+  --background: var(--app-bg);
+  --foreground: var(--app-copy);
+  --card: var(--app-panel-bg);
+  --card-foreground: var(--app-copy);
+  --popover: var(--app-panel-bg);
+  --popover-foreground: var(--app-copy);
+  --primary: var(--app-accent);
+  --primary-foreground: var(--palette-on-accent);
+  --sidebar: var(--app-panel-bg);
+  --surface: var(--app-panel-bg);
+  --surface-strong: var(--app-surface-strong);
+  --border: var(--app-border);
+  --muted-foreground: var(--app-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .appearance-control * {
+    transition: none !important;
+  }
+}

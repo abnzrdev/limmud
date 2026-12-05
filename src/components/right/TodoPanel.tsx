@@ -43,11 +43,7 @@ export function TodoPanel({ items, onAddTodo, onToggleTodo }: TodoPanelProps) {
         {items.map((item) => (
           <li key={item.id}>
             <label className="todo-row">
-              <input
-                type="checkbox"
-                checked={item.done}
-                onChange={() => onToggleTodo(item.id)}
-              />
+              <input type="checkbox" checked={item.done} onChange={() => onToggleTodo(item.id)} />
               <span>{item.label}</span>
             </label>
           </li>
