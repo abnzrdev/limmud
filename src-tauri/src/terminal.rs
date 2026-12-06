@@ -79,19 +79,21 @@ fn pty_size(cols: u16, rows: u16) -> Result<PtySize, String> {
     })
 }
 
-fn default_shell() -> PathBuf {
+fn default_shell() -> Result<PathBuf, String> {
     #[cfg(windows)]
     {
-        return std::env::var_os("COMSPEC")
-            .map(PathBuf::from)
-            .filter(|path| is_valid_shell(path))
-            .unwrap_or_else(|| PathBuf::from("C:\\Windows\\System32\\cmd.exe"));
+        let roots = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"];
+        return roots.into_iter()
+            .filter_map(std::env::var_os)
+            .map(|root| PathBuf::from(root).join("Git/bin/bash.exe"))
+            .find(|path| is_valid_shell(path))
+            .ok_or_else(|| "Git Bash was not found. Install Git for Windows in its standard location, then restart the terminal.".to_string());
     }
     #[cfg(not(windows))]
-    std::env::var_os("SHELL")
+    Ok(std::env::var_os("SHELL")
         .map(PathBuf::from)
         .filter(|path| is_valid_shell(path))
-        .unwrap_or_else(|| PathBuf::from("/bin/bash"))
+        .unwrap_or_else(|| PathBuf::from("/bin/bash")))
 }
 
 fn is_valid_shell(path: &std::path::Path) -> bool {
@@ -124,7 +126,14 @@ where
     let pair = native_pty_system()
         .openpty(size)
         .map_err(|error| format!("failed to create terminal: {error}"))?;
-    let mut command = CommandBuilder::new(default_shell());
+    let mut command = CommandBuilder::new(default_shell()?);
+    #[cfg(windows)]
+    {
+        command.args(["--login", "-i"]);
+        // Git's login profile otherwise changes the course directory to HOME.
+        command.env("CHERE_INVOKING", "1");
+        command.env("MSYSTEM", "MINGW64");
+    }
     command.cwd(shell_working_dir(&root));
     command.env("TERM", "xterm-256color");
     let mut child = pair
@@ -474,7 +483,7 @@ mod tests {
             &state,
             &session_id,
             if cfg!(windows) {
-                "echo __CWD__%CD%__END__\r"
+                "printf '__CWD__%s__END__\\n' \"$(pwd -W)\"\r"
             } else {
                 "printf '__CWD__%s__END__\\n' \"$PWD\"\r"
             },
@@ -482,7 +491,11 @@ mod tests {
         .unwrap();
         let expected = format!(
             "__CWD__{}__END__",
-            canonical.to_str().unwrap().trim_start_matches("\\\\?\\")
+            canonical
+                .to_str()
+                .unwrap()
+                .trim_start_matches("\\\\?\\")
+                .replace('\\', "/")
         );
 
         let mut output = Vec::new();

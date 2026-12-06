@@ -12,10 +12,14 @@ Online course platforms are useful for distribution, but their feeds, recommenda
 - Play local videos with subtitle support and resume saved playback positions.
 - Write Markdown notes beside course content with save and recovery handling.
 - Mark lessons complete, bookmark lessons, track focused study time, and manage todos.
-- Use an embedded multi-pane terminal without leaving the study workspace.
+- Use an embedded multi-pane Git Bash terminal on Windows, directly below the video.
 - Search an optional offline dictionary and save course vocabulary locally.
 - Resize and persist the course, learning, terminal, tools, and dictionary layouts.
 - Switch between light, dark, and distraction-reduced Zen modes.
+- Keep the same compact navigation across the library and study workspace, with separate tools for each view.
+- Search courses, lessons, notes and materials in an in-app dialog; use direct or batch lesson completion.
+- Choose appearance palettes and custom colors through the bottom navigation controls.
+- Open a searchable keyboard command guide and an optional local AI chat inside the app.
 - On Android, open user-selected course trees through SAF and use a responsive phone/tablet workspace without broad storage access.
 
 ## Screenshots
@@ -37,7 +41,61 @@ Screenshots are being prepared for the first public release. Place reviewed imag
 4. Learning state is saved under `.learningappoffline/` inside the selected course folder.
 5. App-wide preferences are stored in the operating system's application config directory.
 
-Course videos, notes, progress, todos, vocabulary, and terminal sessions stay on the user's machine. The application does not require an account or a hosted backend.
+Course videos, notes, progress, todos, vocabulary, and terminal sessions stay on the user's machine. The application does not require an account or a hosted backend. Optional AI chat sends only deliberately submitted messages to a configured local Ollama server.
+
+## Desktop workflow
+
+Open a course folder, select a video, and use the outline checkboxes to record completion.
+Use **Select lessons** for batch done/undone actions. Collapse the outline for more
+space; the lesson header provides a button to reopen it. Notes load matching lesson
+resources rather than every file in the section. Timer, materials, bookmarks and
+tasks open on demand in the resizable right panel. The terminal remains mounted
+when switching panels or returning Home; running processes do not survive app exit.
+
+Zen hides the surrounding navigation and tools. Use **Exit Zen** or Escape to return.
+Appearance and the compact source/export menu are at the bottom of the main rail.
+
+### Windows terminal
+
+Install [Git for Windows](https://gitforwindows.org/) before using the terminal.
+Limmud locates `Git/bin/bash.exe` under `ProgramFiles`, `ProgramFiles(x86)`, then
+`LOCALAPPDATA`, in that order. Custom installation locations are not detected.
+Choose **Terminal**, then **Start Terminal**. It opens interactive login Bash in
+the selected course folder, with Git's Unix tools available. A missing installation
+produces an actionable error rather than silently opening Command Prompt.
+
+Git Bash is a Unix-like shell on Windows, not WSL or a Linux virtual machine.
+It uses Windows files and programs; commands can modify or delete your course
+files. No commands are run automatically. Personal Bash startup files still run
+and may override the working directory or other settings.
+
+### Keyboard controls
+
+| Shortcut             | Action                        |
+| -------------------- | ----------------------------- |
+| Ctrl+Shift+P         | Search commands and shortcuts |
+| Ctrl+K               | Search library                |
+| Ctrl+`               | Toggle terminal               |
+| Alt+N / Alt+O        | Toggle notes / course outline |
+| Alt+F                | Toggle Zen                    |
+| Alt+T / Alt+M        | Focus timer / materials       |
+| Alt+B / Alt+L        | Bookmarks / tasks             |
+| Alt+Left / Alt+Right | Previous / next lesson        |
+| Alt+D                | Toggle lesson completion      |
+| Alt+H / Alt+C        | Home / courses                |
+| Ctrl+Shift+D         | Dictionary                    |
+| Escape               | Close a popup or leave Zen    |
+
+Navigation and completion shortcuts are guarded while typing. Panel shortcuts
+remain available from the terminal and notes editor. These are app shortcuts,
+not global Windows bindings.
+
+### Optional AI chat
+
+AI chat is an in-app dialog using a locally running Ollama server and an installed
+model. Configure its loopback HTTP endpoint and model in the dialog. Only
+`localhost`, `127.0.0.1` and `[::1]` endpoints are accepted. There are no bundled
+models or simulated replies. Course content is not attached automatically.
 
 ## Tech stack
 
@@ -56,6 +114,7 @@ Course videos, notes, progress, todos, vocabulary, and terminal sessions stay on
 - Node.js LTS and npm
 - Rust stable
 - Platform dependencies required by Tauri 2
+- Git for Windows in a standard installation location for the Windows terminal
 
 Follow the official [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/) for Linux, macOS, or Windows before running the desktop app.
 
@@ -82,10 +141,13 @@ Native filesystem, terminal, and persistence features require the Tauri desktop 
 npm run dev                 # Start the Vite development server
 npm run tauri -- dev        # Start the desktop app in development
 npm run build               # Type-check and build the frontend
+npm run build:desktop       # Build the desktop frontend used by Tauri bundles
+npm run quality             # Lint, format, tokens, typecheck, tests, desktop build
 npm test                    # Run the frontend test suite once
 npm run test:watch          # Run frontend tests in watch mode
 npm run tauri -- build      # Build a desktop bundle
 cargo test --manifest-path src-tauri/Cargo.toml
+python3 -m unittest scripts.dictionary.test_build_dictionary_pack
 ```
 
 The offline dictionary pack builder has its own documentation in [`docs/dictionary-data.md`](docs/dictionary-data.md).
@@ -99,13 +161,13 @@ Limmud is local-first:
 - Course state is stored inside the selected course folder.
 - Global UI preferences are stored in the platform application config directory.
 - Imported dictionary packs are local SQLite files.
+- Optional AI messages go only to the configured local model endpoint.
 
 Review the contents of a course folder before sharing it: `.learningappoffline/` may contain personal notes, todos, progress, and saved vocabulary.
 
 ## Roadmap
 
 - Publish signed, platform-specific desktop builds.
-- Add keyboard shortcuts for common study actions.
 - Improve subtitle search and synchronization controls.
 - Persist and restore desktop window bounds.
 - Add optional lesson-answer voice recording.
@@ -115,6 +177,13 @@ See [`TODO.md`](TODO.md) for the working backlog.
 ## Contributing
 
 Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request. Security issues should follow [`SECURITY.md`](SECURITY.md).
+
+Use a feature branch: Husky rejects commits on `main` and `master`. Pre-commit
+runs lint, formatting and SCSS token checks; commit-msg enforces conventional
+commits; pre-push runs `npm run quality`. CI also runs the Python dictionary tests
+and full Rust suite. `npm ci` installs the hooks through the prepare script.
+Do not rewrite published history. See [`docs/desktop-quality.md`](docs/desktop-quality.md)
+for design-token conventions and validation details.
 
 ## Portfolio summary
 
