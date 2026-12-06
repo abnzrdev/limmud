@@ -1,7 +1,8 @@
 export type PaletteColors = readonly [string, string, string, string, string];
 
-// Five-color palettes from colors.robi.work; Amber preserves Limmud's original option.
+// Five-color presets; Prism is an original study palette.
 export const palettePresets: { name: string; colors: PaletteColors }[] = [
+  { name: "Prism", colors: ["#6153CC", "#64D8CB", "#F5B971", "#EF709D", "#70A1FF"] },
   { name: "Slate & Teal", colors: ["#556270", "#4ECDC4", "#C7F464", "#FF6B6B", "#C44D58"] },
   { name: "Ocean & Citrus", colors: ["#69D2E7", "#A7DBD8", "#E0E4CC", "#F38630", "#FA6900"] },
   { name: "Rose & Sage", colors: ["#FE4365", "#FC9D9A", "#F9CDAD", "#C8C8A9", "#83AF9B"] },
@@ -49,11 +50,18 @@ export function paletteTokens(
   theme: "light" | "dark",
 ): Record<string, string> {
   const dark = theme === "dark";
-  const bg = mix(colors[0], dark ? "#191919" : "#FFFFFF", 0.01);
-  const panel = mix(colors[0], dark ? "#202020" : "#F7F7F7", 0.01);
-  const surface = mix(colors[0], dark ? "#2C2C2C" : "#EAEAEA", 0.02);
-  const copy = dark ? "#E4EAF1" : "#202A36",
-    muted = dark ? "#AAB6C5" : "#536274";
+  const bg = mix(colors[0], dark ? "#191919" : "#FFFFFF", 0.08);
+  const panel = mix(colors[0], dark ? "#202020" : "#F7F7F7", 0.12);
+  const surface = mix(colors[0], dark ? "#2C2C2C" : "#EAEAEA", 0.1);
+  const copy = dark ? "#E4EAF1" : "#202A36";
+  let muted = dark ? "#AAB6C5" : "#536274";
+  const mutedBase = muted;
+  for (
+    let step = 1;
+    Math.min(contrastRatio(muted, panel), contrastRatio(muted, surface)) < 4.5 && step <= 100;
+    step++
+  )
+    muted = mix(mutedBase, dark ? "#FFFFFF" : "#000000", 1 - step / 100);
   let accent = colors[1];
   for (let step = 1; contrastRatio(accent, surface) < 4.5 && step <= 100; step++)
     accent = mix(colors[1], dark ? "#FFFFFF" : "#000000", 1 - step / 100);
@@ -113,6 +121,12 @@ export function paletteTokens(
     "--color-focus": accent,
     "--color-border": border,
   };
+  colors.forEach((color, i) => {
+    const badge = mix(color, panel, dark ? 0.55 : 0.3);
+    tokens[`--tag-${i}-bg`] = badge;
+    tokens[`--tag-${i}-copy`] =
+      contrastRatio(badge, "#FFFFFF") > contrastRatio(badge, "#000000") ? "#FFFFFF" : "#000000";
+  });
   for (const color of ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"])
     tokens[`--terminal-bright-${color}`] = tokens[`--terminal-${color}`];
   return tokens;

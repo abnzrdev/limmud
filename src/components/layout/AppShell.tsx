@@ -185,6 +185,7 @@ export function AppShell({
           collapsedSize="0%"
         >
           <CourseSidebar
+            lessonTags={model.lessonTags}
             entries={model.entries}
             onOpenCourse={model.openCourse}
             onRefreshCourse={model.refreshCourse}
@@ -210,6 +211,12 @@ export function AppShell({
         />
         <Panel id="center-workspace" minSize="35%" className="study-stage">
           <LessonWorkspace
+            tags={model.lessonTags?.[model.selectedEntry?.relativePath ?? ""]}
+            onSaveTags={
+              model.setLessonTags && model.selectedEntry?.kind === "video"
+                ? (tags) => model.setLessonTags?.(model.selectedEntry!.relativePath, tags)
+                : undefined
+            }
             dockRequest={dockRequest}
             onShowCourseOutline={
               courseCollapsed

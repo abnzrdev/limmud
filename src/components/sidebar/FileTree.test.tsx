@@ -191,6 +191,21 @@ it("renders a clean empty outline for courses without videos", () => {
   expect(screen.queryAllByRole("button")).toHaveLength(0);
 });
 
+it("shows one completion control with lesson tags", () => {
+  render(
+    <FileTree
+      entries={[video("intro.mp4")]}
+      onSelect={() => {}}
+      completedLessonPaths={["intro.mp4"]}
+      onSetLessonDone={() => {}}
+      lessonTags={{ "intro.mp4": ["python"] }}
+    />,
+  );
+  expect(screen.getByRole("checkbox")).toBeChecked();
+  expect(screen.queryByLabelText("Done")).not.toBeInTheDocument();
+  expect(screen.getByText("python")).toHaveClass("lesson-tag");
+});
+
 function folder(name: string, children: CourseEntry[]): CourseEntry {
   return {
     id: name.toLowerCase(),

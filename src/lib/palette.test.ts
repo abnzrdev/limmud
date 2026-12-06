@@ -31,6 +31,9 @@ describe.each(["dark", "light"] as const)("%s palette", (theme) => {
     ];
     for (const colors of palettes) {
       const t = paletteTokens(colors, theme);
+      for (let i = 0; i < 5; i++) {
+        expect(contrastRatio(t[`--tag-${i}-copy`], t[`--tag-${i}-bg`])).toBeGreaterThanOrEqual(4.5);
+      }
       expect(contrastRatio(t["--app-copy"], t["--app-panel-bg"])).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t["--app-muted"], t["--app-panel-bg"])).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t["--app-accent"], t["--app-panel-bg"])).toBeGreaterThanOrEqual(4.5);

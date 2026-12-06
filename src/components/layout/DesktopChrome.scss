@@ -543,6 +543,9 @@
 .study-stage .workspace-pane > .pane-header {
   flex-shrink: 0;
   justify-content: space-between;
+  min-height: t.$space-8;
+  margin: 0;
+  padding: 0 0 t.$space-1;
 }
 .study-stage .workspace-pane > .pane-header > div:first-child {
   min-width: 0;
@@ -553,11 +556,49 @@
   text-overflow: ellipsis;
 }
 .study-workspace .workspace-breadcrumb {
+  display: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: t.$font-caption;
   color: var(--app-muted);
+}
+
+.study-stage .workspace-pane {
+  padding: t.$space-1 t.$space-3;
+}
+.lesson-tags {
+  display: inline-flex;
+  gap: t.$space-1;
+  max-width: t.$size-220px;
+  overflow: hidden;
+  flex-shrink: 1;
+}
+.lesson-tag {
+  display: inline-block;
+  padding: 0 t.$space-2;
+  border-radius: t.$radius-full;
+  font-size: t.$font-caption;
+  line-height: t.$leading-1-5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  max-width: t.$size-120px;
+}
+@for $tone from 0 through t.$tag-tone-last {
+  .lesson-tag--#{$tone} {
+    background: var(--tag-#{$tone}-bg);
+    color: var(--tag-#{$tone}-copy);
+  }
+}
+.tree-row > .lesson-tags {
+  max-width: t.$size-120px;
+  flex-shrink: 1;
+}
+.study-workspace .tree-row .tree-entry {
+  flex: 1;
+  width: 0;
 }
 .study-workspace .workspace-actions {
   display: flex;

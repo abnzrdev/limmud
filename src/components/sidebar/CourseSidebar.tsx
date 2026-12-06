@@ -6,6 +6,7 @@ import { StatusMessage } from "../common/StatusMessage";
 import { FileTree } from "./FileTree";
 
 interface CourseSidebarProps {
+  lessonTags?: Record<string, string[]>;
   entries: CourseEntry[];
   onOpenCourse: () => void;
   onRefreshCourse?: () => void;
@@ -22,6 +23,7 @@ interface CourseSidebarProps {
 }
 
 export function CourseSidebar({
+  lessonTags,
   entries,
   onOpenCourse,
   onRefreshCourse,
@@ -154,6 +156,7 @@ export function CourseSidebar({
             </div>
           ) : null}
           <FileTree
+            lessonTags={lessonTags}
             entries={entries}
             onSelect={onSelectEntry}
             selectedId={selectedEntry?.id}

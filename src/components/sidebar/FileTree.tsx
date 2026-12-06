@@ -1,8 +1,10 @@
 import type { CourseEntry } from "../../types/course";
 import { courseEntryDisplayName, visibleCourseEntries } from "../../lib/courseTree";
 import { Bookmark, CheckCircle2 } from "lucide-react";
+import { TagBadges } from "../common/LessonTags";
 
 interface FileTreeProps {
+  lessonTags?: Record<string, string[]>;
   entries: CourseEntry[];
   onSelect: (entry: CourseEntry) => void;
   selectedId?: string;
@@ -14,6 +16,7 @@ interface FileTreeProps {
 }
 
 export function FileTree({
+  lessonTags = {},
   entries,
   onSelect,
   selectedId,
@@ -37,13 +40,18 @@ export function FileTree({
               title={entry.relativePath || entry.name}
             >
               <span className="tree-entry-label">{courseEntryDisplayName(entry)}</span>
-              {entry.kind === "video" && completedLessonPaths.includes(entry.relativePath) ? (
+              {entry.kind === "video" &&
+              completedLessonPaths.includes(entry.relativePath) &&
+              (!onSetLessonDone || selection) ? (
                 <CheckCircle2 className="tree-entry-icon" aria-label="Done" />
               ) : null}
               {entry.kind === "video" && bookmarkedLessonPaths.includes(entry.relativePath) ? (
                 <Bookmark className="tree-entry-icon" aria-label="Bookmarked" />
               ) : null}
             </button>
+            {entry.kind === "video" && lessonTags[entry.relativePath]?.length ? (
+              <TagBadges tags={lessonTags[entry.relativePath]} />
+            ) : null}
             {entry.kind === "video" && (selection || onSetLessonDone) ? (
               <input
                 type="checkbox"
@@ -69,6 +77,7 @@ export function FileTree({
           {entry.children?.length ? (
             <div className="tree-children">
               <FileTree
+                lessonTags={lessonTags}
                 entries={entry.children}
                 onSelect={onSelect}
                 selectedId={selectedId}

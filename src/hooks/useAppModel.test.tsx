@@ -92,6 +92,25 @@ describe("useAppModel auto advance", () => {
     vi.useRealTimers();
   });
 
+  it("saves course tags, rejects non-lessons and clears tags on course switch", async () => {
+    chooseCoursePath.mockResolvedValueOnce("/tmp/course").mockResolvedValueOnce("/tmp/next");
+    scanCourse.mockResolvedValue(courseEntries());
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    act(() => {
+      result.current.setLessonTags?.("Week 1/intro.mp4", [" Python ", "python"]);
+      result.current.setLessonTags?.("missing.mp4", ["wrong"]);
+    });
+    expect(result.current.lessonTags).toEqual({ "Week 1/intro.mp4": ["python"] });
+    await act(async () => result.current.flushCourseState());
+    expect(writeCourseState).toHaveBeenCalledWith(
+      "/tmp/course",
+      expect.objectContaining({ lessonTags: '{"Week 1/intro.mp4":["python"]}' }),
+    );
+    await act(async () => result.current.openCourse());
+    expect(result.current.lessonTags).toEqual({});
+  });
+
   it("hydrates and persists validated workspace layout settings", async () => {
     readAppConfig.mockResolvedValue({
       workspaceLayout:

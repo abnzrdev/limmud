@@ -1,3 +1,4 @@
+import { parseLessonTags } from "./lessonTags";
 export interface TodoItem {
   id: string;
   label: string;
@@ -5,6 +6,7 @@ export interface TodoItem {
 }
 
 export interface LessonState {
+  lessonTags?: Record<string, string[]>;
   timerMode: "focus" | "stopwatch";
   timerPreset: number;
   todos: TodoItem[];
@@ -224,6 +226,7 @@ export function serializeLessonStateRecord(
     videoProgress: JSON.stringify(value.videoProgress),
     completedLessons: JSON.stringify(value.completedLessons),
     bookmarkedLessons: JSON.stringify(value.bookmarkedLessons),
+    lessonTags: JSON.stringify(value.lessonTags ?? {}),
     studyStats: JSON.stringify(value.studyStats),
   };
 }
@@ -284,6 +287,7 @@ export function deserializeLessonStateRecord(
     videoProgress,
     completedLessons,
     bookmarkedLessons,
+    lessonTags: parseLessonTags(value.lessonTags),
     studyStats,
   };
 }

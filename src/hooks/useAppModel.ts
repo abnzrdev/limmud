@@ -1,3 +1,4 @@
+import { normalizeTags } from "../lib/lessonTags";
 import { useEffect, useRef, useState } from "react";
 import { findFirstVideo, findNextVideo, listLessonEntriesForSelection } from "../lib/courseTree";
 import { resolvePrimaryNotePath } from "../lib/notePath";
@@ -52,6 +53,8 @@ import type { CourseEntry } from "../types/course";
 import type { LessonResource } from "../types/resource";
 
 export interface AppModel {
+  lessonTags?: Record<string, string[]>;
+  setLessonTags?: (path: string, tags: string[]) => void;
   entries: CourseEntry[];
   selectedEntry: CourseEntry | null;
   selectedSubtitle: CourseEntry | null;
@@ -193,6 +196,7 @@ export function useAppModel(): AppModel {
   const [completedLessons, setCompletedLessons] = useState<string[]>(
     lessonDefaults.completedLessons,
   );
+  const [lessonTags, setLessonTags] = useState<Record<string, string[]>>({});
   const [bookmarkedLessons, setBookmarkedLessons] = useState<string[]>(
     lessonDefaults.bookmarkedLessons,
   );
@@ -264,6 +268,7 @@ export function useAppModel(): AppModel {
         videoProgress,
         completedLessons,
         bookmarkedLessons,
+        lessonTags,
         studyStats,
       }),
     };
@@ -317,6 +322,7 @@ export function useAppModel(): AppModel {
     selectedEntry?.id,
     bookmarkedLessons,
     completedLessons,
+    lessonTags,
     timerMode,
     timerPreset,
     studyStats,
@@ -493,6 +499,7 @@ export function useAppModel(): AppModel {
       setVideoProgress(hydratedState.videoProgress);
       setCompletedLessons(hydratedState.completedLessons);
       setBookmarkedLessons(hydratedState.bookmarkedLessons);
+      setLessonTags(hydratedState.lessonTags ?? {});
       studyStatsRef.current = hydratedState.studyStats;
       setStudyStats(hydratedState.studyStats);
       if (restoredSelection && restoredSelection.kind === "video") {
@@ -659,6 +666,11 @@ export function useAppModel(): AppModel {
     completedLessons,
     bookmarkedLessons,
     bookmarkedEntries,
+    lessonTags,
+    setLessonTags: (path, tags) => {
+      if (!collectVideoEntries(entries).some((entry) => entry.relativePath === path)) return;
+      setLessonTags((current) => ({ ...current, [path]: normalizeTags(tags) }));
+    },
     studyStats: visibleStudyStats,
     progressPercent,
     knownCourses,

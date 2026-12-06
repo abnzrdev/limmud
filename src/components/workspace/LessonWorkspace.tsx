@@ -15,8 +15,11 @@ import type { SaveNoteError } from "../../lib/tauri";
 import type { CourseEntry } from "../../types/course";
 import { NotesTabs } from "./NotesTabs";
 import { VideoPlayer } from "./VideoPlayer";
+import { LessonTagEditor, TagBadges } from "../common/LessonTags";
 
 interface LessonWorkspaceProps {
+  tags?: string[];
+  onSaveTags?: (tags: string[]) => void;
   onShowCourseOutline?: () => void;
   dockRequest?: { panel: "notes" | "terminal"; sequence: number; open?: boolean };
   currentCourseRoot: string | null;
@@ -56,6 +59,8 @@ interface LessonWorkspaceProps {
 }
 
 export function LessonWorkspace({
+  tags = [],
+  onSaveTags,
   onShowCourseOutline,
   dockRequest,
   currentCourseRoot,
@@ -174,7 +179,7 @@ export function LessonWorkspace({
             </button>
           ) : null}
           <div>
-            <h2 className="pane-title">
+            <h2 className="pane-title" title={selectedEntry?.relativePath}>
               {selectedEntry ? selectedEntry.name : "No course loaded"}
             </h2>
             <div className="workspace-breadcrumb" title={selectedEntry?.relativePath}>
@@ -184,15 +189,25 @@ export function LessonWorkspace({
         </div>
         {selectedEntry?.kind === "video" ? (
           <div className="workspace-actions">
+            {!isFocusMode && onSaveTags ? (
+              <>
+                <TagBadges tags={tags} />
+                <LessonTagEditor
+                  key={`${currentCourseRoot}/${selectedEntry.id}`}
+                  tags={tags}
+                  onSave={onSaveTags}
+                />
+              </>
+            ) : null}
             {!isFocusMode && (
               <button
                 className="button-secondary"
                 type="button"
                 title={isLessonDone ? "Mark lesson not done" : "Mark lesson done"}
+                aria-label={isLessonDone ? "Done" : "Mark Done"}
                 onClick={onToggleLessonDone}
               >
                 <CheckCircle2 aria-hidden="true" />
-                {isLessonDone ? "Done" : "Mark Done"}
               </button>
             )}
             {onToggleFocus ? (
@@ -218,10 +233,10 @@ export function LessonWorkspace({
                 className="button-secondary"
                 type="button"
                 title={isLessonBookmarked ? "Remove bookmark" : "Bookmark lesson"}
+                aria-label={isLessonBookmarked ? "Bookmarked" : "Bookmark"}
                 onClick={onToggleLessonBookmark}
               >
                 <Bookmark aria-hidden="true" />
-                {isLessonBookmarked ? "Bookmarked" : "Bookmark"}
               </button>
             )}
           </div>

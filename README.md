@@ -46,6 +46,12 @@ Course videos, notes, progress, todos, vocabulary, and terminal sessions stay on
 ## Desktop workflow
 
 Open a course folder, select a video, and use the outline checkboxes to record completion.
+The compact lesson header uses icon controls with tooltips. Use **Edit lesson tags**
+to add comma-separated tags (up to eight per lesson); badges appear in the outline
+and lesson header. Tags are saved with course state, and badge colors follow the
+selected palette. **Prism** adds purple, teal, coral, blue and gold; Appearance
+still supports other presets and custom colors. The full lesson path is available
+by hovering the lesson title.
 Use **Select lessons** for batch done/undone actions. Collapse the outline for more
 space; the lesson header provides a button to reopen it. Notes load matching lesson
 resources rather than every file in the section. Timer, materials, bookmarks and
