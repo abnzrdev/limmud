@@ -182,7 +182,7 @@
     padding: t.$size-5px;
     border: 0;
     border-radius: t.$radius-sm;
-    color: var(--app-text);
+    color: inherit;
     background: var(--app-surface-strong);
     font: inherit;
   }
