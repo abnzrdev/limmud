@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FileTree } from "./FileTree";
 import type { CourseEntry } from "../../types/course";
@@ -204,6 +204,46 @@ it("shows one completion control with lesson tags", () => {
   expect(screen.getByRole("checkbox")).toBeChecked();
   expect(screen.queryByLabelText("Done")).not.toBeInTheDocument();
   expect(screen.getByText("python")).toHaveClass("lesson-tag");
+});
+
+it("marks every nested lesson in a partially completed folder in one action", () => {
+  const calls: unknown[] = [];
+  render(
+    <FileTree
+      entries={[
+        folder("Day 1", [
+          video("Day 1/one.mp4"),
+          folder("Nested", [video("Day 1/Nested/two.mp4"), other("readme.txt")]),
+        ]),
+      ]}
+      onSelect={() => {}}
+      completedLessonPaths={["Day 1/one.mp4"]}
+      onSetLessonsDone={(paths, done) => calls.push([paths, done])}
+    />,
+  );
+  const checkbox = screen.getByRole("checkbox", { name: "Mark folder Day 1 done" });
+  expect(checkbox).toBePartiallyChecked();
+  fireEvent.click(checkbox);
+  expect(calls).toEqual([[["Day 1/one.mp4", "Day 1/Nested/two.mp4"], true]]);
+});
+
+it("selects a whole folder independently of completion", () => {
+  const calls: unknown[] = [];
+  const entries = [folder("Day 1", [video("one.mp4"), video("two.mp4")])];
+  const props = {
+    entries,
+    onSelect: () => {},
+    onGroupSelectionChange: (paths: string[], selected: boolean) => calls.push([paths, selected]),
+  };
+  const view = render(<FileTree {...props} selection={["one.mp4"]} />);
+  expect(screen.getByRole("checkbox", { name: "Select folder Day 1" })).toBePartiallyChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select folder Day 1" }));
+  view.rerender(<FileTree {...props} selection={["one.mp4", "two.mp4"]} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select folder Day 1" }));
+  expect(calls).toEqual([
+    [["one.mp4", "two.mp4"], true],
+    [["one.mp4", "two.mp4"], false],
+  ]);
 });
 
 function folder(name: string, children: CourseEntry[]): CourseEntry {

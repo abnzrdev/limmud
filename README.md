@@ -45,6 +45,18 @@ Course videos, notes, progress, todos, vocabulary, and terminal sessions stay on
 
 ## Desktop workflow
 
+Notes and Terminal open from the right-side study rail by default. Each view has
+a **Dock … below video** / **Move … to right sidebar** control. Positions are saved
+with your workspace preferences. Both areas remain resizable; you can keep notes
+on the right while using the terminal below, or swap their positions. Moving a
+view keeps its editor or running terminal session mounted. Close hides the view;
+the rail button or existing keyboard shortcut reopens it.
+
+Folder checkboxes include every nested video lesson. In normal mode they mark
+the group done/undone; in **Select lessons** mode they select/deselect the group
+for batch actions. A mixed checkbox indicates partial completion or selection.
+Notes, subtitles and other non-video files are excluded.
+
 Open a course folder, select a video, and use the outline checkboxes to record completion.
 The compact lesson header uses icon controls with tooltips. Use **Edit lesson tags**
 to add comma-separated tags (up to eight per lesson); badges appear in the outline

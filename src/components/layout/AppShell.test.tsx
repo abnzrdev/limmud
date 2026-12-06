@@ -93,18 +93,22 @@ vi.mock("@uiw/react-codemirror", () => ({
 
 afterEach(cleanup);
 
-it("keeps Terminal below the video and mounted while switching notes, tools and Zen", () => {
+it("moves the same terminal between the sidebar and bottom while preserving its session", () => {
   panelMocks.terminalMounts = 0;
   const { container } = render(<AppShell model={modelStub()} />);
   const terminal = screen.getByLabelText("Course terminal");
-  expect(terminal.closest('[data-panel="lesson-dock"]')).toBeInTheDocument();
-  expect(terminal.closest('[data-panel="right-workspace"]')).toBeNull();
+  expect(terminal.closest('[data-panel="right-workspace"]')).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
   expect(terminal).toHaveAttribute("data-visible", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Dock terminal below video" }));
+  expect(terminal.closest('[data-panel="lesson-dock"]')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Move terminal to right sidebar" }));
+  expect(terminal.closest('[data-panel="right-workspace"]')).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Focus timer" }));
   expect(screen.getByLabelText("Study tools panel")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Close study tools" }));
   expect(screen.getByLabelText("Study tools panel")).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
   fireEvent.click(screen.getByRole("button", { name: "Maximize Terminal" }));
   expect(container.querySelector(".study-terminal--maximized")).toBeInTheDocument();
   fireEvent.keyDown(window, { key: "Escape" });
@@ -124,6 +128,8 @@ it("persists user resizing and collapses the outline", () => {
   render(<AppShell model={modelStub({ setWorkspaceLayout })} />);
   fireEvent.click(screen.getByRole("button", { name: "Focus timer" }));
   fireEvent.click(screen.getByRole("button", { name: "Test resize workspace-layout" }));
+  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dock notes below video" }));
   fireEvent.click(screen.getByRole("button", { name: "Test resize lesson-dock-layout" }));
   expect(setWorkspaceLayout).toHaveBeenCalledWith(
     expect.objectContaining({ courseSize: 12, rightSize: 36 }),

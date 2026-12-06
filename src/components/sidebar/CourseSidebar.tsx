@@ -156,6 +156,14 @@ export function CourseSidebar({
             </div>
           ) : null}
           <FileTree
+            onSetLessonsDone={onSetLessonsDone}
+            onGroupSelectionChange={(paths, selected) =>
+              setSelection((current) =>
+                selected
+                  ? [...new Set([...current, ...paths])]
+                  : current.filter((path) => !paths.includes(path)),
+              )
+            }
             lessonTags={lessonTags}
             entries={entries}
             onSelect={onSelectEntry}

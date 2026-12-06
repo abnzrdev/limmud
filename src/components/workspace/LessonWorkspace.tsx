@@ -16,8 +16,15 @@ import type { CourseEntry } from "../../types/course";
 import { NotesTabs } from "./NotesTabs";
 import { VideoPlayer } from "./VideoPlayer";
 import { LessonTagEditor, TagBadges } from "../common/LessonTags";
+import { PersistentDock } from "../layout/PersistentDock";
 
 interface LessonWorkspaceProps {
+  notesTarget?: HTMLElement | null;
+  terminalTarget?: HTMLElement | null;
+  notesOnRight?: boolean;
+  terminalOnRight?: boolean;
+  rightTool?: string | null;
+  onMovePanel?: (panel: "notes" | "terminal", position: "right" | "bottom") => void;
   tags?: string[];
   onSaveTags?: (tags: string[]) => void;
   onShowCourseOutline?: () => void;
@@ -56,9 +63,16 @@ interface LessonWorkspaceProps {
   dockSplit?: number;
   onDockResize?: (value: number) => void;
   onTerminalVisibilityChange?: (visible: boolean) => void;
+  onNotesVisibilityChange?: (visible: boolean) => void;
 }
 
 export function LessonWorkspace({
+  notesTarget = null,
+  terminalTarget = null,
+  notesOnRight = false,
+  terminalOnRight = false,
+  rightTool,
+  onMovePanel,
   tags = [],
   onSaveTags,
   onShowCourseOutline,
@@ -97,6 +111,7 @@ export function LessonWorkspace({
   dockSplit = 60,
   onDockResize,
   onTerminalVisibilityChange,
+  onNotesVisibilityChange,
 }: LessonWorkspaceProps) {
   const noteEntries = useMemo(() => {
     const related =
@@ -116,8 +131,15 @@ export function LessonWorkspace({
   const dockPanel = usePanelRef();
   const previousLesson = useRef(selectedEntry?.id);
   const dismissed = useRef(false);
-  const shownDock = isFocusMode ? focusDock : dock;
+  const requestedDock = isFocusMode ? focusDock : dock;
+  const shownDock =
+    (requestedDock === "notes" && notesOnRight) || (requestedDock === "terminal" && terminalOnRight)
+      ? null
+      : requestedDock;
   const handledDockRequest = useRef(0);
+  useEffect(() => {
+    onNotesVisibilityChange?.(shownDock === "notes" || (notesOnRight && rightTool === "notes"));
+  }, [shownDock, notesOnRight, rightTool, onNotesVisibilityChange]);
   useEffect(() => {
     setFocusDock(null);
   }, [isFocusMode]);
@@ -151,8 +173,10 @@ export function LessonWorkspace({
     else dockPanel.current?.collapse();
   }, [shownDock, dockPanel]);
   useEffect(() => {
-    onTerminalVisibilityChange?.(shownDock === "terminal");
-  }, [shownDock, onTerminalVisibilityChange]);
+    onTerminalVisibilityChange?.(
+      shownDock === "terminal" || (terminalOnRight && rightTool === "terminal"),
+    );
+  }, [shownDock, terminalOnRight, rightTool, onTerminalVisibilityChange]);
   const emptyMessage =
     selectedEntry?.kind === "directory"
       ? "No videos in this folder"
@@ -283,34 +307,70 @@ export function LessonWorkspace({
             className="lesson-dock-panel"
           >
             <div className="lesson-dock-content" hidden={!shownDock}>
-              <div hidden={shownDock !== "notes"} className="lesson-notes-content">
-                <NotesTabs
-                  courseRoot={currentCourseRoot}
-                  lessonPath={selectedEntry?.kind === "video" ? selectedEntry.relativePath : null}
-                  lessonEntries={noteEntries}
-                  requestedPath={requestedNote?.relativePath}
-                  noteBody={noteBody}
-                  noteSaveStatus={noteSaveStatus}
-                  noteSaveError={noteSaveError}
-                  recoveredUnsavedDraft={recoveredUnsavedDraft}
-                  onNoteChange={onNoteChange}
-                  onSaveNote={onSaveNote}
-                  onLoadTextFile={onLoadTextFile}
-                  onSaveTextFile={onSaveTextFile}
-                  onLookupSelection={onLookupSelection}
-                  onRefreshCourse={onRefreshCourse}
-                  isRefreshingCourse={isRefreshingCourse}
-                  onOpenLessonFolder={onOpenLessonFolder}
-                />
-              </div>
-              <div hidden={shownDock !== "terminal"} className="lesson-terminal-content">
-                {terminal}
-              </div>
+              <PersistentDock target={notesTarget}>
+                <div
+                  hidden={notesOnRight ? rightTool !== "notes" : shownDock !== "notes"}
+                  className="lesson-notes-content docked-panel"
+                >
+                  {onMovePanel ? (
+                    <button
+                      className="dock-move-control"
+                      type="button"
+                      onClick={() => onMovePanel("notes", notesOnRight ? "bottom" : "right")}
+                    >
+                      {notesOnRight ? "Dock notes below video" : "Move notes to right sidebar"}
+                    </button>
+                  ) : null}
+                  <NotesTabs
+                    courseRoot={currentCourseRoot}
+                    lessonPath={selectedEntry?.kind === "video" ? selectedEntry.relativePath : null}
+                    lessonEntries={noteEntries}
+                    requestedPath={requestedNote?.relativePath}
+                    noteBody={noteBody}
+                    noteSaveStatus={noteSaveStatus}
+                    noteSaveError={noteSaveError}
+                    recoveredUnsavedDraft={recoveredUnsavedDraft}
+                    onNoteChange={onNoteChange}
+                    onSaveNote={onSaveNote}
+                    onLoadTextFile={onLoadTextFile}
+                    onSaveTextFile={onSaveTextFile}
+                    onLookupSelection={onLookupSelection}
+                    onRefreshCourse={onRefreshCourse}
+                    isRefreshingCourse={isRefreshingCourse}
+                    onOpenLessonFolder={onOpenLessonFolder}
+                  />
+                </div>
+              </PersistentDock>
+              <PersistentDock target={terminalTarget}>
+                <div
+                  hidden={terminalOnRight ? rightTool !== "terminal" : shownDock !== "terminal"}
+                  className="lesson-terminal-content docked-panel"
+                >
+                  {onMovePanel ? (
+                    <button
+                      className="dock-move-control"
+                      type="button"
+                      onClick={() => onMovePanel("terminal", terminalOnRight ? "bottom" : "right")}
+                    >
+                      {terminalOnRight
+                        ? "Dock terminal below video"
+                        : "Move terminal to right sidebar"}
+                    </button>
+                  ) : null}
+                  {terminal}
+                </div>
+              </PersistentDock>
             </div>
           </Panel>
         </Group>
-        <div className="lesson-dock-toolbar" role="group" aria-label="Lesson workspace panels">
+        <div
+          className="lesson-dock-toolbar"
+          role="group"
+          aria-label="Lesson workspace panels"
+          hidden={Boolean(onMovePanel) || (notesOnRight && terminalOnRight)}
+        >
           <button
+            hidden={notesOnRight || Boolean(onMovePanel)}
             type="button"
             aria-pressed={shownDock === "notes"}
             title="Notes · Alt+N"
@@ -325,6 +385,7 @@ export function LessonWorkspace({
           </button>
           {terminal ? (
             <button
+              hidden={terminalOnRight || Boolean(onMovePanel)}
               type="button"
               aria-pressed={shownDock === "terminal"}
               title="Terminal · Ctrl+`"

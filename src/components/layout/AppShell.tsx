@@ -1,4 +1,14 @@
-import { Activity, Bookmark, BookMarked, ListTodo, PanelRightClose, Timer, X } from "lucide-react";
+import {
+  Activity,
+  Bookmark,
+  BookMarked,
+  ListTodo,
+  NotebookPen,
+  SquareTerminal,
+  PanelRightClose,
+  Timer,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout } from "react-resizable-panels";
 import type { AppModel } from "../../hooks/useAppModel";
@@ -13,8 +23,11 @@ import { CourseSidebar } from "../sidebar/CourseSidebar";
 import { CourseTerminal } from "../workspace/CourseTerminal";
 import { LessonWorkspace } from "../workspace/LessonWorkspace";
 
-export type StudyTool = "timer" | "stats" | "resources" | "bookmarks" | "todos";
+export type StudyTool =
+  "timer" | "stats" | "resources" | "bookmarks" | "todos" | "notes" | "terminal";
 const tools = [
+  { id: "notes", label: "Notes", icon: NotebookPen },
+  { id: "terminal", label: "Terminal", icon: SquareTerminal },
   { id: "timer", label: "Focus timer", icon: Timer },
   { id: "stats", label: "Study statistics", icon: Activity },
   { id: "resources", label: "Course materials", icon: BookMarked },
@@ -48,6 +61,13 @@ export function AppShell({
   const [courseCollapsed, setCourseCollapsed] = useState(model.workspaceLayout.courseCollapsed);
   const [terminalMaximized, setTerminalMaximized] = useState(false);
   const [terminalActive, setTerminalActive] = useState(false);
+  const [notesActive, setNotesActive] = useState(false);
+  const [notesTarget, setNotesTarget] = useState<HTMLElement | null>(null);
+  const [terminalTarget, setTerminalTarget] = useState<HTMLElement | null>(null);
+  const [notesPosition, setNotesPosition] = useState(model.workspaceLayout.notesDock ?? "right");
+  const [terminalPosition, setTerminalPosition] = useState(
+    model.workspaceLayout.terminalDock ?? "right",
+  );
   const [videoActive, setVideoActive] = useState(false);
   const [dockRequest, setDockRequest] = useState<{
     panel: "notes" | "terminal";
@@ -55,6 +75,7 @@ export function AppShell({
     open?: boolean;
   }>();
   const handledRequest = useRef(0);
+  const dockSequence = useRef(0);
   const zen = zenMode ?? localZen;
   const tool = activeTool === undefined ? localTool : activeTool;
   const coursePanel = usePanelRef();
@@ -76,6 +97,13 @@ export function AppShell({
     [model],
   );
   const chooseTool = (value: StudyTool | null) => {
+    if (
+      (value === "notes" && notesPosition === "bottom") ||
+      (value === "terminal" && terminalPosition === "bottom")
+    ) {
+      setDockRequest({ panel: value, sequence: ++dockSequence.current });
+      return;
+    }
     setLocalTool(value);
     onToolChange?.(value);
     saveLayout({ rightCollapsed: !value, openTools: value ? [value] : [] });
@@ -94,13 +122,35 @@ export function AppShell({
       const collapsed = workspaceRequest.open ? false : !courseCollapsed;
       setCourseCollapsed(collapsed);
       saveLayout({ courseCollapsed: collapsed });
+    } else if (
+      (workspaceRequest.action === "notes" && notesPosition === "right") ||
+      (workspaceRequest.action === "terminal" && terminalPosition === "right")
+    ) {
+      const value =
+        tool === workspaceRequest.action && !workspaceRequest.open ? null : workspaceRequest.action;
+      setLocalTool(value);
+      onToolChange?.(value);
     } else
       setDockRequest({
         panel: workspaceRequest.action,
-        sequence: workspaceRequest.sequence,
+        sequence: ++dockSequence.current,
         open: workspaceRequest.open,
       });
-  }, [workspaceRequest, courseCollapsed, saveLayout]);
+  }, [
+    workspaceRequest,
+    courseCollapsed,
+    saveLayout,
+    notesPosition,
+    terminalPosition,
+    tool,
+    onToolChange,
+  ]);
+
+  useEffect(() => {
+    if (!requestedNote || notesPosition !== "right") return;
+    setLocalTool("notes");
+    onToolChange?.("notes");
+  }, [requestedNote, notesPosition, onToolChange]);
 
   useEffect(() => {
     layout.current = model.workspaceLayout;
@@ -211,6 +261,26 @@ export function AppShell({
         />
         <Panel id="center-workspace" minSize="35%" className="study-stage">
           <LessonWorkspace
+            notesTarget={notesPosition === "right" ? notesTarget : null}
+            terminalTarget={terminalPosition === "right" ? terminalTarget : null}
+            notesOnRight={notesPosition === "right"}
+            terminalOnRight={terminalPosition === "right"}
+            rightTool={zen ? null : tool}
+            onMovePanel={(panel, position) => {
+              if (panel === "notes") setNotesPosition(position);
+              else setTerminalPosition(position);
+              saveLayout(panel === "notes" ? { notesDock: position } : { terminalDock: position });
+              if (position === "right") {
+                setLocalTool(panel);
+                onToolChange?.(panel);
+              } else {
+                if (tool === panel) {
+                  setLocalTool(null);
+                  onToolChange?.(null);
+                }
+                setDockRequest({ panel, sequence: ++dockSequence.current, open: true });
+              }
+            }}
             tags={model.lessonTags?.[model.selectedEntry?.relativePath ?? ""]}
             onSaveTags={
               model.setLessonTags && model.selectedEntry?.kind === "video"
@@ -262,6 +332,7 @@ export function AppShell({
             dockSplit={model.workspaceLayout.verticalSplit}
             onDockResize={(verticalSplit) => saveLayout({ verticalSplit })}
             onTerminalVisibilityChange={setTerminalActive}
+            onNotesVisibilityChange={setNotesActive}
             terminal={
               <div
                 className={
@@ -308,6 +379,16 @@ export function AppShell({
               </button>
             </header>
             <div className="study-tools-scroll">
+              <section
+                className="study-dock-target"
+                hidden={tool !== "notes"}
+                ref={setNotesTarget}
+              />
+              <section
+                className="study-dock-target"
+                hidden={tool !== "terminal"}
+                ref={setTerminalTarget}
+              />
               <section hidden={tool !== "timer"}>
                 <FocusTimer
                   timerMode={model.timerMode}
@@ -363,7 +444,9 @@ export function AppShell({
             key={id}
             aria-label={label}
             title={label}
-            aria-pressed={tool === id}
+            aria-pressed={
+              id === "notes" ? notesActive : id === "terminal" ? terminalActive : tool === id
+            }
             onClick={() => chooseTool(tool === id ? null : id)}
           >
             <Icon aria-hidden="true" />

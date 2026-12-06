@@ -63,9 +63,11 @@ export interface KnownCourse {
   coverPath: string | null;
 }
 
-export type ToolPanelKey = "stats" | "resources" | "bookmarks" | "timer" | "todos";
+export type ToolPanelKey = "stats" | "resources" | "bookmarks" | "timer" | "todos" | "notes" | "terminal";
 
 export interface WorkspaceLayout {
+  notesDock?: "right" | "bottom";
+  terminalDock?: "right" | "bottom";
   courseSize: number;
   rightSize: number;
   verticalSplit: number;
@@ -116,7 +118,7 @@ function sanitizeKnownCourses(value: unknown): KnownCourse[] {
   });
 }
 
-const toolPanelKeys: ToolPanelKey[] = ["stats", "resources", "bookmarks", "timer", "todos"];
+const toolPanelKeys: ToolPanelKey[] = ["stats", "resources", "bookmarks", "timer", "todos", "notes", "terminal"];
 
 export function sanitizeWorkspaceLayout(value: unknown): WorkspaceLayout {
   const source = value && typeof value === "object" && !Array.isArray(value)
@@ -136,6 +138,8 @@ export function sanitizeWorkspaceLayout(value: unknown): WorkspaceLayout {
     ? [...new Set(source.openTools.filter((key): key is ToolPanelKey => toolPanelKeys.includes(key as ToolPanelKey)))].slice(0, 2)
     : defaultWorkspaceLayout.openTools;
   return {
+    ...(source.notesDock === "right" || source.notesDock === "bottom" ? {notesDock: source.notesDock} : {}),
+    ...(source.terminalDock === "right" || source.terminalDock === "bottom" ? {terminalDock: source.terminalDock} : {}),
     courseSize,
     rightSize,
     verticalSplit,

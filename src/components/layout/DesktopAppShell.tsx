@@ -128,11 +128,11 @@ export function DesktopAppShell() {
       if (!model.currentCourseRoot) return;
       setDestination("workspace");
       if (command === "terminal" || command === "notes" || command === "outline") {
-        if (command !== "notes") setZen(false);
+        if (command !== "notes" || model.workspaceLayout.notesDock !== "bottom") setZen(false);
         setWorkspaceRequest({
           action: command,
           sequence: ++commandSequence.current,
-          open: zen && command !== "notes",
+          open: zen && (command !== "notes" || model.workspaceLayout.notesDock !== "bottom"),
         });
       } else if (command === "zen") setZen((value) => !value);
       else if (command === "done") model.toggleLessonDone();
