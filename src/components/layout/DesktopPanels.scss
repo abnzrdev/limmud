@@ -52,7 +52,7 @@
   background: var(--app-surface-strong);
 }
 :is(.desktop-shell, .study-dialog) {
-  :is(
+  :where(
     .button-primary,
     .button-secondary,
     .icon-button,

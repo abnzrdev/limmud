@@ -125,7 +125,7 @@ where
         .openpty(size)
         .map_err(|error| format!("failed to create terminal: {error}"))?;
     let mut command = CommandBuilder::new(default_shell());
-    command.cwd(&root);
+    command.cwd(shell_working_dir(&root));
     command.env("TERM", "xterm-256color");
     let mut child = pair
         .slave
@@ -226,25 +226,45 @@ where
         // ConPTY can keep its output pipe open after cmd exits until its master is closed.
         let monitor_state = state.clone();
         let monitor_id = id.clone();
-        if let Err(error) = thread::Builder::new().name(format!("{id}-exit")).spawn(move || loop {
-            let exited = match monitor_state.sessions.lock() {
-                Ok(mut sessions) => match sessions.get_mut(&monitor_id) {
-                    Some(session) => session.child.try_wait().map(|status| status.is_some()).unwrap_or(true),
-                    None => break,
-                },
-                Err(_) => break,
-            };
-            if exited {
-                let _ = close_session(&monitor_state, &monitor_id);
-                break;
-            }
-            thread::sleep(std::time::Duration::from_millis(100));
-        }) {
+        if let Err(error) = thread::Builder::new()
+            .name(format!("{id}-exit"))
+            .spawn(move || loop {
+                let exited = match monitor_state.sessions.lock() {
+                    Ok(mut sessions) => match sessions.get_mut(&monitor_id) {
+                        Some(session) => session
+                            .child
+                            .try_wait()
+                            .map(|status| status.is_some())
+                            .unwrap_or(true),
+                        None => break,
+                    },
+                    Err(_) => break,
+                };
+                if exited {
+                    let _ = close_session(&monitor_state, &monitor_id);
+                    break;
+                }
+                thread::sleep(std::time::Duration::from_millis(100));
+            })
+        {
             close_session(state, &id)?;
             return Err(format!("failed to monitor terminal process: {error}"));
         }
     }
     Ok(id)
+}
+
+fn shell_working_dir(root: &std::path::Path) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(std::path::Component::Prefix(prefix)) = root.components().next() {
+        if let std::path::Prefix::VerbatimDisk(drive) = prefix.kind() {
+            // CMD mistakes canonical \\?\ drive paths for unsupported UNC directories.
+            let mut path = PathBuf::from(format!("{}:", char::from(drive)));
+            path.extend(root.components().skip(1));
+            return path;
+        }
+    }
+    root.to_path_buf()
 }
 
 fn write_session(state: &TerminalState, session_id: &str, data: &str) -> Result<(), String> {
@@ -396,11 +416,17 @@ mod tests {
         path
     }
 
-    fn initialize_test_terminal(state: &TerminalState, id: &str, rx: &mpsc::Receiver<TerminalEvent>) {
+    fn initialize_test_terminal(
+        state: &TerminalState,
+        id: &str,
+        rx: &mpsc::Receiver<TerminalEvent>,
+    ) {
         if cfg!(windows) {
             // ConPTY asks the terminal for its cursor position before accepting shell input.
             for _ in 0..50 {
-                if let Ok(TerminalEvent::Output(bytes)) = rx.recv_timeout(Duration::from_millis(100)) {
+                if let Ok(TerminalEvent::Output(bytes)) =
+                    rx.recv_timeout(Duration::from_millis(100))
+                {
                     if bytes.windows(4).any(|part| part == b"\x1b[6n") {
                         write_session(state, id, "\x1b[1;1R").unwrap();
                         return;
@@ -444,19 +470,35 @@ mod tests {
 
         initialize_test_terminal(&state, &session_id, &rx);
         resize_session(&state, &session_id, 100, 30).unwrap();
-        write_session(&state, &session_id, if cfg!(windows) { "cd\r" } else { "pwd\r" }).unwrap();
-        let expected = canonical.to_str().unwrap().trim_start_matches("\\\\?\\");
+        write_session(
+            &state,
+            &session_id,
+            if cfg!(windows) {
+                "echo __CWD__%CD%__END__\r"
+            } else {
+                "printf '__CWD__%s__END__\\n' \"$PWD\"\r"
+            },
+        )
+        .unwrap();
+        let expected = format!(
+            "__CWD__{}__END__",
+            canonical.to_str().unwrap().trim_start_matches("\\\\?\\")
+        );
 
         let mut output = Vec::new();
         for _ in 0..50 {
             if let Ok(TerminalEvent::Output(bytes)) = rx.recv_timeout(Duration::from_millis(100)) {
                 output.extend(bytes);
-                if String::from_utf8_lossy(&output).contains(expected) {
+                if String::from_utf8_lossy(&output).contains(&expected) {
                     break;
                 }
             }
         }
-        assert!(String::from_utf8_lossy(&output).contains(expected), "{}", String::from_utf8_lossy(&output));
+        assert!(
+            String::from_utf8_lossy(&output).contains(&expected),
+            "{}",
+            String::from_utf8_lossy(&output)
+        );
         close_session(&state, &session_id).unwrap();
         close_session(&state, &session_id).unwrap();
         fs::remove_dir_all(course).unwrap();
@@ -481,7 +523,10 @@ mod tests {
         let course = temp_course();
         let state = TerminalState::default();
         let (tx, rx) = mpsc::channel();
-        let session_id = start_session(&state, course.to_str().unwrap(), 80, 24, move |event| { let _ = tx.send(event); }).unwrap();
+        let session_id = start_session(&state, course.to_str().unwrap(), 80, 24, move |event| {
+            let _ = tx.send(event);
+        })
+        .unwrap();
         initialize_test_terminal(&state, &session_id, &rx);
         write_session(&state, &session_id, "exit\r").unwrap();
         for _ in 0..100 {

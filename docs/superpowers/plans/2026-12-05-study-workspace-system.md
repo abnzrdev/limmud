@@ -14,15 +14,22 @@ Tech: React/TypeScript/Tauri, Radix dialog, Lucide SVG, Sass, Husky, existing Vi
 - [x] Outline: direct done, batch actions, and reachable reopen control in the lesson header.
 - [x] Follow-ups: clear Exit Zen button; separate library tabs and lesson tools; searchable keyboard command guide.
 - [x] Terminal regressions: queue early ConPTY cursor response until session id; preserve renderer across activity callback changes; Windows shell exit cleanup.
-- [ ] Integrate, format, lint/typecheck/tests/build; fresh whole-change review and targeted browser/native checks.
-- [ ] Verify hooks/branch, commit after gates, produce code link and install final native app without data loss.
+- [x] Integrate, format, lint/typecheck/tests/build; fresh whole-change review and targeted browser/native checks.
+- [x] Verify hooks/branch, commit after gates, produce code link and install final native app without data loss.
 - [ ] Requirement-by-requirement completion audit; leave goal active for any missing/indirect evidence.
 
-Evidence: 234 frontend tests, 19 native unit tests, full desktop quality command,
-successful NSIS build, two independent source reviews and browser interaction/render
-checks. Native installation/check of the latest keyboard/terminal fixes is pending
-after physical Escape stopped computer control. Earlier installed versions were
-checked against the release payload and opened the real course with progress intact.
+Evidence (2026-12-06): 234 frontend tests, 19 native unit tests, full desktop
+quality command, successful NSIS build, independent source reviews, and browser
+interaction/render checks. Initial branch CI run 47614250169 passed all jobs.
+The final installer was installed silently (exit 0); its executable matches the
+release payload after normalizing only the NSIS bundle marker in memory. Native
+Home retained the real course, selected lesson 6 and 4/367 completion state. The
+terminal now shows the actual D:\Torrents course prompt with no UNC warning.
+Native outline reopen, explicit Zen exit, command dialog, window close/relaunch,
+maximize/restore and minimize/reactivation were exercised. Search/panels and
+light/dark styles were also checked in the browser. No course files were edited.
 
-Previous goal turn made progress through tested fixes and a fresh installer.
-Completion remains unproven until the final native checks and branch delivery finish.
+Final follow-up corrects canonical Windows paths passed to CMD, primary control
+specificity, and panel shortcuts while editing. Live assistant generation remains
+unverified because no local Ollama server/model is installed; the setup and actual
+transport/error paths are tested. Final follow-up CI and delivery audit remain.
