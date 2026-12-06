@@ -176,6 +176,16 @@
     gap: t.$size-1px;
     background: var(--app-border);
   }
+  .terminal-workspace-actions select {
+    min-width: 0;
+    max-width: t.$size-220px;
+    padding: t.$size-5px;
+    border: 0;
+    border-radius: t.$radius-sm;
+    color: var(--app-text);
+    background: var(--app-surface-strong);
+    font: inherit;
+  }
   .terminal-instance {
     border: 0;
     border-radius: 0;

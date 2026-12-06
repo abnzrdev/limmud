@@ -42,7 +42,7 @@ describe("terminal commands", () => {
     await expect(terminalStart("/tmp/course", 90, 30, onOutput)).resolves.toBe("terminal-1");
     channels[0].onmessage?.({ event: "output", data: [36, 32] });
     await expect(
-      terminalRestart("terminal-1", "/tmp/next", 100, 40, onOutput),
+      terminalRestart("terminal-1", "/tmp/next", 100, 40, onOutput, "powershell"),
     ).resolves.toBe("terminal-2");
 
     expect(onOutput).toHaveBeenCalledWith({ event: "output", data: [36, 32] });
@@ -51,6 +51,7 @@ describe("terminal commands", () => {
       cols: 90,
       rows: 30,
       outputChannel: channels[0],
+      profile: "default",
     });
     expect(invokeMock).toHaveBeenNthCalledWith(2, "terminal_restart", {
       sessionId: "terminal-1",
@@ -58,6 +59,7 @@ describe("terminal commands", () => {
       cols: 100,
       rows: 40,
       outputChannel: channels[1],
+      profile: "powershell",
     });
   });
 
@@ -220,9 +222,9 @@ describe("courseMediaUrl", () => {
   it("asks Rust for a localhost media URL scoped to the current course root", async () => {
     invokeMock.mockResolvedValue("http://127.0.0.1:1234/token/week%201/lesson.mp4");
 
-    await expect(
-      courseMediaUrl("/tmp/course", "/tmp/course/week 1/lesson.mp4"),
-    ).resolves.toBe("http://127.0.0.1:1234/token/week%201/lesson.mp4");
+    await expect(courseMediaUrl("/tmp/course", "/tmp/course/week 1/lesson.mp4")).resolves.toBe(
+      "http://127.0.0.1:1234/token/week%201/lesson.mp4",
+    );
 
     expect(invokeMock).toHaveBeenCalledWith("course_media_url", {
       absolutePath: "/tmp/course/week 1/lesson.mp4",

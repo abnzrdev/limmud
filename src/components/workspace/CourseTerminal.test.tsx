@@ -68,6 +68,7 @@ vi.mock("@xterm/addon-fit", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   resizeCallbacks.length = 0;
   dataCallbacks.length = 0;
   terminalDimensions.cols = 80;
@@ -95,6 +96,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("saves the default for new panes without changing an existing shell", async () => {
+  const props = {
+    courseRoot: "/tmp/course",
+    visible: true,
+    maximized: false,
+    onToggleMaximized: () => {},
+  };
+  const view = render(<CourseTerminal {...props} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Default terminal profile" }), {
+    target: { value: "powershell" },
+  });
+  expect(localStorage.getItem("study-terminal-profile")).toBe("powershell");
+  fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
+  await waitFor(() =>
+    expect(terminalStart).toHaveBeenCalledWith(
+      "/tmp/course",
+      80,
+      24,
+      expect.any(Function),
+      "default",
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New terminal" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
+  await waitFor(() =>
+    expect(terminalStart).toHaveBeenLastCalledWith(
+      "/tmp/course",
+      80,
+      24,
+      expect.any(Function),
+      "powershell",
+    ),
+  );
+  view.unmount();
+  render(<CourseTerminal {...props} />);
+  expect(screen.getByRole("combobox", { name: "Default terminal profile" })).toHaveValue(
+    "powershell",
+  );
+});
+
 it("starts only from the explicit Start Terminal action", async () => {
   render(
     <CourseTerminal
@@ -108,7 +149,13 @@ it("starts only from the explicit Start Terminal action", async () => {
   expect(terminalStart).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
   await waitFor(() =>
-    expect(terminalStart).toHaveBeenCalledWith("/tmp/course", 80, 24, expect.any(Function)),
+    expect(terminalStart).toHaveBeenCalledWith(
+      "/tmp/course",
+      80,
+      24,
+      expect.any(Function),
+      "default",
+    ),
   );
 });
 
@@ -159,7 +206,13 @@ it("falls back when fit throws and never starts with zero dimensions", async () 
   );
   fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
   await waitFor(() =>
-    expect(terminalStart).toHaveBeenCalledWith("/tmp/course", 80, 24, expect.any(Function)),
+    expect(terminalStart).toHaveBeenCalledWith(
+      "/tmp/course",
+      80,
+      24,
+      expect.any(Function),
+      "default",
+    ),
   );
   expect(screen.getByRole("status")).toHaveTextContent("Local shell");
 });
@@ -181,7 +234,13 @@ it.each([
   );
   fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
   await waitFor(() =>
-    expect(terminalStart).toHaveBeenCalledWith("/tmp/course", 80, 24, expect.any(Function)),
+    expect(terminalStart).toHaveBeenCalledWith(
+      "/tmp/course",
+      80,
+      24,
+      expect.any(Function),
+      "default",
+    ),
   );
 });
 
@@ -281,13 +340,25 @@ it("closes the old session and starts in the next course root", async () => {
   const { rerender } = render(<CourseTerminal {...props} courseRoot="/tmp/course-a" />);
   fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
   await waitFor(() =>
-    expect(terminalStart).toHaveBeenCalledWith("/tmp/course-a", 80, 24, expect.any(Function)),
+    expect(terminalStart).toHaveBeenCalledWith(
+      "/tmp/course-a",
+      80,
+      24,
+      expect.any(Function),
+      "default",
+    ),
   );
 
   rerender(<CourseTerminal {...props} courseRoot="/tmp/course-b" />);
   await waitFor(() => expect(terminalClose).toHaveBeenCalledWith("terminal-1"));
   await waitFor(() =>
-    expect(terminalStart).toHaveBeenCalledWith("/tmp/course-b", 80, 24, expect.any(Function)),
+    expect(terminalStart).toHaveBeenCalledWith(
+      "/tmp/course-b",
+      80,
+      24,
+      expect.any(Function),
+      "default",
+    ),
   );
 });
 

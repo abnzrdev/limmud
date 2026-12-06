@@ -2213,6 +2213,10 @@
     grid-template-rows: repeat(var(--terminal-pane-count), minmax(0, t.$fraction-1fr));
   }
 
+  .terminal-grid--columns[data-count="3"] > :last-child {
+    grid-column: 1 / -1;
+  }
+
   .terminal-instance {
     position: relative;
     display: flex;

@@ -35,10 +35,12 @@ interface CourseTerminalProps {
 interface TerminalPaneState {
   id: string;
   label: string;
+  profile?: string;
 }
 
 interface TerminalPaneProps {
   label: string;
+  profile: string;
   courseRoot: string | null;
   visible: boolean;
   active: boolean;
@@ -52,6 +54,13 @@ type TerminalLayout = "columns" | "rows";
 type TerminalLifecycle = "idle" | "starting" | "running" | "failed" | "exited";
 
 const MAX_TERMINALS = 4;
+const terminalProfiles = [
+  ["default", "Default shell"],
+  ["git-bash", "Git Bash"],
+  ["powershell", "PowerShell"],
+  ["cmd", "Command Prompt"],
+  ["wsl", "WSL (requires a Linux distribution)"],
+] as const;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -94,8 +103,12 @@ export function CourseTerminal({
   onUserActivity,
   onActivityStopped,
 }: CourseTerminalProps) {
+  const [defaultProfile, setDefaultProfile] = useState(() => {
+    const saved = localStorage.getItem("study-terminal-profile");
+    return terminalProfiles.some(([id]) => id === saved) ? saved! : "default";
+  });
   const [panes, setPanes] = useState<TerminalPaneState[]>([
-    { id: "terminal-pane-1", label: "Terminal 1" },
+    { id: "terminal-pane-1", label: "Terminal 1", profile: defaultProfile },
   ]);
   const [activePaneId, setActivePaneId] = useState("terminal-pane-1");
   const [layout, setLayout] = useState<TerminalLayout>("columns");
@@ -109,6 +122,7 @@ export function CourseTerminal({
       const pane = {
         id: `terminal-pane-${number}`,
         label: `Terminal ${number}`,
+        profile: defaultProfile,
       };
 
       setPanes((current) => (current.length >= MAX_TERMINALS ? current : [...current, pane]));
@@ -118,7 +132,7 @@ export function CourseTerminal({
         setLayout(requestedLayout);
       }
     },
-    [panes.length],
+    [panes.length, defaultProfile],
   );
 
   const closeTerminal = useCallback(
@@ -130,6 +144,7 @@ export function CourseTerminal({
         const replacement = {
           id: `terminal-pane-${nextPaneNumberRef.current++}`,
           label: "Terminal 1",
+          profile: defaultProfile,
         };
         setPanes([replacement]);
         setActivePaneId(replacement.id);
@@ -144,7 +159,7 @@ export function CourseTerminal({
         setActivePaneId(nextActive.id);
       }
     },
-    [activePaneId, panes],
+    [activePaneId, panes, defaultProfile],
   );
 
   const splitTerminal = useCallback(
@@ -215,6 +230,23 @@ export function CourseTerminal({
         </div>
 
         <div className="terminal-workspace-actions">
+          <label>
+            <select
+              aria-label="Default terminal profile"
+              value={defaultProfile}
+              onChange={(event) => {
+                const profile = event.target.value;
+                setDefaultProfile(profile);
+                localStorage.setItem("study-terminal-profile", profile);
+              }}
+            >
+              {terminalProfiles.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             className="icon-button"
             type="button"
@@ -267,6 +299,7 @@ export function CourseTerminal({
           <TerminalPane
             key={pane.id}
             label={pane.label}
+            profile={pane.profile ?? defaultProfile}
             courseRoot={courseRoot}
             visible={visible}
             active={activePaneId === pane.id}
@@ -283,6 +316,7 @@ export function CourseTerminal({
 
 function TerminalPane({
   label,
+  profile,
   courseRoot,
   visible,
   active,
@@ -438,6 +472,7 @@ function TerminalPane({
           dimensions.cols,
           dimensions.rows,
           (event) => receive(generation, event),
+          profile,
         );
         if (generation !== generationRef.current) {
           await terminalClose(sessionId);
@@ -473,7 +508,7 @@ function TerminalPane({
       if (startPromiseRef.current === pending) startPromiseRef.current = null;
     });
     return pending;
-  }, [courseRoot, label, receive, scheduleFit]);
+  }, [courseRoot, label, profile, receive, scheduleFit]);
 
   const restart = useCallback(async () => {
     onActivityStopped?.();
@@ -500,6 +535,7 @@ function TerminalPane({
         dimensions.cols,
         dimensions.rows,
         (event) => receive(generation, event),
+        profile,
       );
 
       if (generation !== generationRef.current) {
@@ -519,7 +555,7 @@ function TerminalPane({
       setLifecycle("failed");
       setStatus(`Terminal restart failed: ${errorMessage(error)}`);
     }
-  }, [courseRoot, onActivityStopped, receive, scheduleFit, start]);
+  }, [courseRoot, onActivityStopped, profile, receive, scheduleFit, start]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -703,7 +739,7 @@ function TerminalPane({
             terminalRef.current?.focus();
           }}
         >
-          {label}
+          {label} · {terminalProfiles.find(([id]) => id === profile)?.[1] ?? profile}
         </button>
 
         <div className="terminal-pane-actions">

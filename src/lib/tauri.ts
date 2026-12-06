@@ -257,12 +257,14 @@ export function terminalStart(
   cols: number,
   rows: number,
   onEvent: (event: TerminalEvent) => void,
+  profile = "default",
 ): Promise<string> {
   return invoke<string>("terminal_start", {
     courseRoot,
     cols,
     rows,
     outputChannel: terminalChannel(onEvent),
+    profile,
   });
 }
 
@@ -288,6 +290,7 @@ export function terminalRestart(
   cols: number,
   rows: number,
   onEvent: (event: TerminalEvent) => void,
+  profile = "default",
 ): Promise<string> {
   return invoke<string>("terminal_restart", {
     sessionId,
@@ -295,6 +298,7 @@ export function terminalRestart(
     cols,
     rows,
     outputChannel: terminalChannel(onEvent),
+    profile,
   });
 }
 

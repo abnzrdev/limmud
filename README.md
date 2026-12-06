@@ -58,6 +58,17 @@ Appearance and the compact source/export menu are at the bottom of the main rail
 ### Windows terminal
 
 Install [Git for Windows](https://gitforwindows.org/) before using the terminal.
+The terminal toolbar's profile selector saves the default for **new** terminals.
+Press **+** to add that profile; existing sessions retain their original shell,
+including on restart. Each pane shows its profile. Split controls switch between
+columns and rows, up to four panes; three panes fill the bottom row without a blank cell.
+
+Windows profiles: **Default shell** (Git Bash), **Git Bash**, **PowerShell**
+(Windows PowerShell), **Command Prompt**, and **WSL** (the default installed Linux
+distribution). WSL must already be set up; the app reports missing setup and does
+not install WSL or a distribution. Its launch uses `wsl --cd` with the course path.
+On Linux/macOS, use Default shell (`SHELL`, falling back to `/bin/bash`).
+
 Limmud locates `Git/bin/bash.exe` under `ProgramFiles`, `ProgramFiles(x86)`, then
 `LOCALAPPDATA`, in that order. Custom installation locations are not detected.
 Choose **Terminal**, then **Start Terminal**. It opens interactive login Bash in
