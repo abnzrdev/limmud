@@ -40,6 +40,7 @@ export function LessonTagEditor({
         description="Add up to eight tags, separated by commas. Colors are assigned automatically."
       >
         <form
+          className="lesson-tag-form"
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
