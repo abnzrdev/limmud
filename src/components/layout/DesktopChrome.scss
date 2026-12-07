@@ -649,7 +649,7 @@
   min-height: 0;
   overflow: hidden;
 }
-.persistent-dock-slot:empty {
+.persistent-dock-slot:not(:has(.docked-panel:not([hidden]))) {
   display: none;
 }
 .persistent-dock-host,
