@@ -88,7 +88,7 @@ export function useMobileAppModel(service: MobileCourseService) {
         const pending = pendingStateMutations.current.splice(0);
         for (const [mutation, file] of pending) persistMutation(mutation, file);
       }).catch(() => {
-        if (active) setSafeError("Limmud could not load this course’s study state.");
+        if (active) setSafeError("Melha could not load this course’s study state.");
       }).finally(() => { loading = false; });
     };
     const onVisibility = () => { if (document.visibilityState === "visible" && pendingStateMutations.current.length === 0) loadState(); };
@@ -131,7 +131,7 @@ export function useMobileAppModel(service: MobileCourseService) {
       if (!mounted) return;
       if (courses[0]) installCourse(courses[0]);
       else setStatus("empty");
-    }).catch(() => { if (mounted) { setSafeError("Limmud could not restore course access."); setStatus("error"); } });
+    }).catch(() => { if (mounted) { setSafeError("Melha could not restore course access."); setStatus("error"); } });
     return () => { mounted = false; };
   }, [service]);
 
@@ -195,12 +195,12 @@ export function useMobileAppModel(service: MobileCourseService) {
   };
   const pickCourse = async () => {
     try { const outcome = await service.pickCourse(); if (outcome.status === "selected") installCourse(outcome.course); }
-    catch { setSafeError("Limmud could not open the course folder picker."); setStatus("error"); }
+    catch { setSafeError("Melha could not open the course folder picker."); setStatus("error"); }
   };
   const relinkCourse = async () => {
     if (!course) return;
     try { const outcome = await service.relinkCourse(course.courseId); if (outcome.status === "selected") installCourse(outcome.course); }
-    catch { setSafeError("Limmud could not relink this course."); }
+    catch { setSafeError("Melha could not relink this course."); }
   };
   const saveNote = async () => {
     if (!course || !lesson) return;
@@ -267,7 +267,7 @@ export function useMobileAppModel(service: MobileCourseService) {
         revisionRef.current = { ...snapshot.revisions };
         setCourseState(refreshed);
         setStateStorage(snapshot.storage);
-        setSafeError("Course state changed elsewhere. Limmud reloaded the latest version.");
+        setSafeError("Course state changed elsewhere. Melha reloaded the latest version.");
       } else {
         setSafeError("Study state could not be saved. Your current changes remain visible.");
       }

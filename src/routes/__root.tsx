@@ -77,9 +77,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Limmud — Study library" },
+      { title: "Melha — Study library" },
       { name: "description", content: "A calm study workspace for local Torah video courses." },
-      { property: "og:title", content: "Limmud — Study library" },
+      { property: "og:title", content: "Melha — Study library" },
       {
         property: "og:description",
         content: "A calm study workspace for local Torah video courses.",

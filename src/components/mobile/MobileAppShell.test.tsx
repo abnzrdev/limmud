@@ -60,11 +60,11 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("Limmud mobile shell", () => {
+describe("Melha mobile shell", () => {
   it("opens on a branded, privacy-safe home outside the four study destinations", async () => {
     await renderAvailable();
 
-    expect(screen.getByRole("heading", { name: "Limmud" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Melha" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Resume studying" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Courses" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /add course/i })).toBeEnabled();
@@ -110,7 +110,7 @@ describe("Limmud mobile shell", () => {
     expect(screen.getByRole("heading", { name: "Course orientation" })).toBeInTheDocument();
   });
 
-  it("prepares the selected real lesson and renders it in the Limmud player", async () => {
+  it("prepares the selected real lesson and renders it in the Melha player", async () => {
     await renderAvailable();
     fireEvent.click(screen.getByRole("button", { name: /resume lesson/i }));
 

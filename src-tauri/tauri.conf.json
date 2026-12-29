@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Limmud",
+  "productName": "Melha",
   "version": "0.1.0",
   "identifier": "com.abnzr.limmud",
   "build": {

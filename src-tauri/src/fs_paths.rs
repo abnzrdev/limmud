@@ -14,7 +14,7 @@ fn preferred_dir(current: PathBuf, legacy: PathBuf) -> PathBuf {
         Ok(()) => current,
         Err(error) => {
             eprintln!(
-                "Limmud could not migrate {} to {}: {error}",
+                "Melha could not migrate {} to {}: {error}",
                 legacy.display(),
                 current.display()
             );

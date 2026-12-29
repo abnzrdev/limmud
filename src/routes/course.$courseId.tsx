@@ -31,10 +31,10 @@ export const Route = createFileRoute("/course/$courseId")({
   head: ({ loaderData }) => {
     if (!loaderData) {
       return {
-        meta: [{ title: "Course unavailable — Limmud" }, { name: "robots", content: "noindex" }],
+        meta: [{ title: "Course unavailable — Melha" }, { name: "robots", content: "noindex" }],
       };
     }
-    const title = `${loaderData.course.name} — Limmud workspace`;
+    const title = `${loaderData.course.name} — Melha workspace`;
     const description = `Study ${loaderData.course.name} with ${loaderData.course.teacher}: lessons, notes, bookmarks and focus tools side by side.`;
     return {
       meta: [

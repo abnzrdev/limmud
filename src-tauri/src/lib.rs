@@ -35,7 +35,7 @@ pub fn run() {
             mobile_dictionary::mobile_dictionary_get_entry,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Limmud mobile");
+        .expect("error while running Melha mobile");
 
     #[cfg(not(mobile))]
     run_desktop();

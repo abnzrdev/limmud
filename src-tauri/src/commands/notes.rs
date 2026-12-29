@@ -219,7 +219,7 @@ pub fn write_note_for_lesson(
         };
         save_error(
             kind,
-            "Limmud could not save the note beside this lesson.",
+            "Melha could not save the note beside this lesson.",
             &target,
             parent,
             Some(error.to_string()),

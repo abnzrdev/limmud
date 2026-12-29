@@ -1,4 +1,4 @@
-# Limmud brand assets
+# Melha brand assets
 
 - `app-icon-source.png`: master square icon used by `tauri icon`.
 - `splash-screen.png`: source artwork for future mobile splash screens.

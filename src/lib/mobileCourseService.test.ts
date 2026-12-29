@@ -40,7 +40,7 @@ describe("mobile SAF course service", () => {
 
   it("maps native failures to fixed privacy-safe application errors", async () => {
     const service = createMobileCourseService(vi.fn(async () => { throw new Error("sensitive native detail"); }));
-    await expect(service.restoreCourses()).rejects.toThrow("Limmud could not restore course access.");
+    await expect(service.restoreCourses()).rejects.toThrow("Melha could not restore course access.");
   });
 
   it("prepares and releases media using only opaque application identifiers", async () => {

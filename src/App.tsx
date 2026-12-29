@@ -6,7 +6,7 @@ const MobileAppShell = lazy(() => import("./components/mobile/MobileAppShell").t
 
 function App() {
   if (isAndroidRuntime()) {
-    return <Suspense fallback={<div className="app-loading" role="status">Limmud</div>}><MobileAppShell /></Suspense>;
+    return <Suspense fallback={<div className="app-loading" role="status">Melha</div>}><MobileAppShell /></Suspense>;
   }
   return <Suspense fallback={<div className="app-loading" role="status">Loading study desk…</div>}><DesktopAppShell /></Suspense>;
 }
