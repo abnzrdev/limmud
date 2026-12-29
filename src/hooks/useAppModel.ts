@@ -314,6 +314,9 @@ export function useAppModel(): AppModel {
     await persistPendingCourseState();
   }
 
+  const flushCourseStateRef = useRef(flushCourseState);
+  flushCourseStateRef.current = flushCourseState;
+
   useEffect(() => {
     if (!currentCourseRoot || !isTauriRuntime()) {
       return;
@@ -322,7 +325,7 @@ export function useAppModel(): AppModel {
       window.clearTimeout(courseWriteTimerRef.current);
     }
     courseWriteTimerRef.current = window.setTimeout(() => {
-      void flushCourseState();
+      void flushCourseStateRef.current();
     }, 750);
     return () => {
       if (courseWriteTimerRef.current !== null) {

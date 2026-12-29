@@ -3,7 +3,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { NotesTabs, trimLookupText } from "./NotesTabs";
+import { trimLookupText } from "../../lib/trimLookupText";
+import { NotesTabs } from "./NotesTabs";
 
 vi.mock("@codemirror/lang-markdown", () => ({ markdown: () => [] }));
 vi.mock("@codemirror/view", () => ({
@@ -55,6 +56,36 @@ it("scopes cached files to a course and flushes its pending edit before switchin
   expect(saveA).toHaveBeenCalledWith("exercise.markdown", "Edited A");
   fireEvent.click(screen.getByRole("tab", { name: "exercise.markdown" }));
   await screen.findByDisplayValue("Course B");
+});
+
+it("opens the requested file once and keeps it selected across a parent rerender", async () => {
+  const file = {
+    id: "exercise",
+    name: "exercise.markdown",
+    relativePath: "exercise.markdown",
+    absolutePath: "/a/exercise.markdown",
+    kind: "note" as const,
+  };
+  const load = vi.fn(async () => "Requested file");
+  const props = {
+    lessonPath: "lesson.mp4",
+    lessonEntries: [file],
+    noteBody: "",
+    noteSaveStatus: "saved" as const,
+    onNoteChange: vi.fn(),
+    onSaveNote: vi.fn(),
+    onLoadTextFile: load,
+    onSaveTextFile: vi.fn(),
+  };
+  const { rerender } = render(<NotesTabs {...props} requestedPath="exercise.markdown" />);
+  await screen.findByDisplayValue("Requested file");
+  expect(load).toHaveBeenCalledTimes(1);
+  rerender(<NotesTabs {...props} requestedPath="exercise.markdown" noteBody="updated" />);
+  expect(screen.getByRole("tab", { name: "exercise.markdown" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(load).toHaveBeenCalledTimes(1);
 });
 
 it("keeps Notes permanently visible without a Terminal tab", () => {

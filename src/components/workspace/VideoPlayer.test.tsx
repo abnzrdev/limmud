@@ -591,6 +591,7 @@ it("applies saved progress once after metadata for each source", async () => {
   rerender(videoPlayerElement(videoEntry("old"), { resumeTime: 84 }));
   fireEvent.loadedMetadata(video);
   expect(seeks).toEqual([42]);
+  expect(courseMediaUrl).toHaveBeenCalledTimes(1);
 
   rerender(videoPlayerElement(videoEntry("next"), { resumeTime: 11 }));
   await waitFor(() => expect(video).toHaveAttribute("src", "http://127.0.0.1/next.mp4"));

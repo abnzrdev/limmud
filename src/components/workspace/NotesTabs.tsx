@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { notesEditorTheme } from "../../lib/notesEditorTheme";
+import { trimLookupText } from "../../lib/trimLookupText";
 import { resolvePrimaryNotePath } from "../../lib/notePath";
 import type { SaveNoteError } from "../../lib/tauri";
 import type { CourseEntry } from "../../types/course";
@@ -156,10 +157,12 @@ function CourseNotesTabs({
     }
     window.requestAnimationFrame(() => editorRef.current?.focus());
   };
+  const selectTabRef = useRef(selectTab);
+  selectTabRef.current = selectTab;
   useEffect(() => {
     if (requestedPath && tabs.some((tab) => tab.relativePath === requestedPath))
-      void selectTab(requestedPath);
-  }, [requestedPath]);
+      void selectTabRef.current(requestedPath);
+  }, [requestedPath, tabs]);
 
   const handleNoteChange = (value: string) => {
     setDrafts((current) => ({ ...current, [selectedPath]: { body: value, status: "unsaved" } }));
@@ -358,10 +361,6 @@ function fileName(path: string): string {
 
 function readableError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-export function trimLookupText(value: string): string {
-  return value.trim().replace(/^[^\p{L}\p{N}'’-]+|[^\p{L}\p{N}'’-]+$/gu, "");
 }
 
 function errorHeading(error: SaveNoteError): string {
