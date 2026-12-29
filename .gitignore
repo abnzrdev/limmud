@@ -15,6 +15,7 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+src/assets/fonts/local/
 
 # Wrangler / Cloudflare
 .wrangler/

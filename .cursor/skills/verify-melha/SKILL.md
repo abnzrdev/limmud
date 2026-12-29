@@ -17,7 +17,7 @@ From the repository root:
 node .cursor/skills/verify-melha/scripts/control-melha.mjs launch
 ```
 
-Launch creates an isolated profile under the OS temp directory, seeds `Melha Verify Course` with two short MP4 lessons, writes that course into the isolated `.config/Limmud/config.json`, and starts `npm run tauri -- dev` with WebView2 remote debugging. Ready means the heading `Your courses` is visible. The first launch can take several minutes while Cargo builds.
+Launch creates an isolated profile under the OS temp directory, seeds `Melha Verify Course` with two short MP4 lessons, writes that course into the isolated `.config/Limmud/config.json`, and starts `npm run tauri -- dev` with WebView2 remote debugging. Ready means the Home dashboard subtitle `Learning activity` is visible. The first launch can take several minutes while Cargo builds.
 
 The helper preserves the real `CARGO_HOME` and `RUSTUP_HOME` so the isolated `USERPROFILE` does not force a Rust toolchain reinstall. It refuses to start if port `1420` is already taken or if a previous verification PID is still alive.
 
@@ -44,7 +44,7 @@ node .cursor/skills/verify-melha/scripts/control-melha.mjs click --name "Next Le
 node .cursor/skills/verify-melha/scripts/control-melha.mjs click --role button --name "Notes"
 node .cursor/skills/verify-melha/scripts/control-melha.mjs fill --value "Verify note"
 node .cursor/skills/verify-melha/scripts/control-melha.mjs click --role button --name "Save Notes"
-node .cursor/skills/verify-melha/scripts/control-melha.mjs wait --text "Your courses"
+node .cursor/skills/verify-melha/scripts/control-melha.mjs wait --text "Learning activity"
 node .cursor/skills/verify-melha/scripts/control-melha.mjs eval --js "document.querySelector('video') && !document.querySelector('video').paused"
 node .cursor/skills/verify-melha/scripts/control-melha.mjs files
 ```
@@ -63,7 +63,7 @@ node .cursor/skills/verify-melha/scripts/control-melha.mjs files --path .cursor/
 
 Standards:
 
-- Exercise the real user path in the Tauri window.
+- Exercise the real user path in the Tauri window, including the title bar, Home dashboard, and learning workspace.
 - Confirm side effects on disk: `Week 1/Intro.notes.md` and `.learningappoffline/progress.json` inside the isolated course.
 - Do not treat a browser-only Vite session as native proof.
 - Existing Vitest files such as `src/components/layout/DesktopAppShell.test.tsx` and `src/components/workspace/VideoPlayer.test.tsx` are complementary, not a substitute for driving the window.

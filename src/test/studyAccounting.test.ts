@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   annualHeatmap,
+  annualHeatmapGrid,
   appendRecentActivity,
+  heatmapIntensity,
   isValidDateKey,
   recordSavedNote,
   creditStudySeconds,
@@ -297,6 +299,30 @@ describe("study accounting ledger", () => {
         "2026-12-29",
       ),
     ).toEqual(recovered);
+  });
+
+  it("builds a leap-year heatmap grid and marks future days without inventing activity", () => {
+    const ledger = creditStudySeconds(emptyStudyLedger(), {
+      date: "2024-02-29",
+      courseRoot: "course-a",
+      seconds: 1800,
+      today: "2024-03-01",
+    });
+    const grid = annualHeatmapGrid(ledger, 2024, "2024-03-01");
+    expect(grid).toHaveLength(366);
+    expect(grid.find((day) => day.date === "2024-02-29")).toMatchObject({
+      seconds: 1800,
+      future: false,
+    });
+    expect(grid.find((day) => day.date === "2024-03-02")).toMatchObject({
+      seconds: 0,
+      future: true,
+    });
+    expect(heatmapIntensity(0)).toBe(0);
+    expect(heatmapIntensity(60)).toBe(1);
+    expect(heatmapIntensity(15 * 60)).toBe(2);
+    expect(heatmapIntensity(30 * 60)).toBe(3);
+    expect(heatmapIntensity(60 * 60)).toBe(4);
   });
 
   it("records recent activity once and replaces unchanged note autosaves", () => {

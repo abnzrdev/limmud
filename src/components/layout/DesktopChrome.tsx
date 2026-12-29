@@ -22,7 +22,7 @@ import "./DesktopPanels.scss";
 export type DesktopDestination = "dashboard" | "courses" | "bookmarks" | "notes" | "workspace";
 const destinations = [
   { id: "dashboard", label: "Home", icon: Home },
-  { id: "courses", label: "Courses", icon: Folder },
+  { id: "courses", label: "My Courses", icon: Folder },
   { id: "workspace", label: "Study workspace", icon: PlaySquare },
 ] as const;
 

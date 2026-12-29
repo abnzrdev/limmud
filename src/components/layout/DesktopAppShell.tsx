@@ -4,7 +4,9 @@ import { collectVideoEntries, relatedLessonMaterials } from "../../lib/courseTre
 import { commandForKey, type StudyCommand } from "../../lib/studyCommands";
 import type { StudySearchItem } from "../../lib/desktopSearch";
 import type { CourseEntry } from "../../types/course";
+import type { RecentActivityEvent } from "../../lib/studyAccounting";
 import { DictionaryDrawer } from "../dictionary/DictionaryDrawer";
+import { HomeDashboard } from "../dashboard/HomeDashboard";
 import { Library, type LibrarySection } from "../dashboard/Library";
 import { AppShell, type StudyTool } from "./AppShell";
 import { AssistantDialog } from "./AssistantDialog";
@@ -38,6 +40,7 @@ export function DesktopAppShell() {
     lessonId: string | null;
   } | null>(null);
   const pendingSearch = useRef<StudySearchItem | null>(null);
+  const pendingActivity = useRef<RecentActivityEvent | null>(null);
   const workspaceVisible = destination === "workspace";
   const [workspaceMounted, setWorkspaceMounted] = useState(false);
   useEffect(() => {
@@ -56,6 +59,16 @@ export function DesktopAppShell() {
     setIsOpeningCourse(true);
     try {
       if (await model.openCourse()) setDestination("workspace");
+    } finally {
+      setIsOpeningCourse(false);
+    }
+  };
+  const openActivity = async (event: RecentActivityEvent) => {
+    setIsOpeningCourse(true);
+    try {
+      if (!(await model.openKnownCourse(event.courseRoot))) return;
+      pendingActivity.current = event;
+      setDestination("workspace");
     } finally {
       setIsOpeningCourse(false);
     }
@@ -107,6 +120,13 @@ export function DesktopAppShell() {
     pendingSearch.current = null;
     chooseCurrentItem(item);
   }, [model.currentCourseRoot, model.entries, chooseCurrentItem]);
+  useEffect(() => {
+    const event = pendingActivity.current;
+    if (!event || event.courseRoot !== model.currentCourseRoot) return;
+    pendingActivity.current = null;
+    const entry = flatten(model.entries).find((item) => item.relativePath === event.target);
+    if (entry) model.selectEntry(entry);
+  }, [model]);
   const executeCommand = useCallback(
     (command: StudyCommand) => {
       if (command === "commands") {
@@ -204,14 +224,24 @@ export function DesktopAppShell() {
       </div>
       <div className="desktop-main">
         <div className="desktop-view" hidden={workspaceVisible}>
-          <Library
-            model={model}
-            section={librarySection}
-            onSectionChange={navigate}
-            isOpeningCourse={isOpeningCourse}
-            onOpenCourse={(root) => void openKnownCourse(root)}
-            onOpenFolder={() => void openFolder()}
-          />
+          {librarySection === "dashboard" ? (
+            <HomeDashboard
+              model={model}
+              isOpeningCourse={isOpeningCourse}
+              onOpenCourse={(root) => void openKnownCourse(root)}
+              onOpenFolder={() => void openFolder()}
+              onOpenActivity={(event) => void openActivity(event)}
+            />
+          ) : (
+            <Library
+              model={model}
+              section={librarySection}
+              onSectionChange={navigate}
+              isOpeningCourse={isOpeningCourse}
+              onOpenCourse={(root) => void openKnownCourse(root)}
+              onOpenFolder={() => void openFolder()}
+            />
+          )}
         </div>
         <div className="desktop-view" hidden={!workspaceVisible}>
           {(workspaceVisible || workspaceMounted) && (

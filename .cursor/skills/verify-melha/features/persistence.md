@@ -20,7 +20,7 @@ Preconditions:
 
 - `Melha verify note` has already been saved for `Intro`.
 
-- **Leave course.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs click --role button --name "Home"`. `Your courses` is visible.
+- **Leave course.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs click --role button --name "Home"`. `Learning activity` is visible.
 - **Disk read.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs files`. The note file still contains `Melha verify note`.
 - **Reopen.** Open the course, select `Intro`, open Notes, and confirm the editor still shows `Melha verify note`.
 - **Proof.** Store the files report and the reopened notes screenshot under `artifacts/persistence/`.

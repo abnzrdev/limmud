@@ -57,9 +57,7 @@
     --editor-focus-ring: #{t.$color-muted};
 
     color-scheme: dark;
-    font-family:
-      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono",
-      monospace;
+    font-family: t.$font-family-ui;
     background: var(--color-app-background);
     color: var(--app-copy);
     font-synthesis: none;
@@ -883,9 +881,7 @@
   }
 
   .notes-editor .cm-scroller {
-    font-family:
-      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono",
-      monospace;
+    font-family: t.$font-family-ui;
     line-height: t.$leading-1-55;
     padding: t.$size-10px 0;
     overflow: auto;
@@ -1031,7 +1027,7 @@
   .dictionary-result span,
   .dictionary-entry p,
   .dictionary-entry li {
-    font-family: system-ui, sans-serif;
+    font-family: t.$font-family-ui;
     font-weight: t.$weight-regular;
     line-height: t.$leading-1-55;
   }

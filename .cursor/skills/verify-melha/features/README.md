@@ -33,6 +33,7 @@ Each feature file starts with an H1 title and one paragraph. It then uses exactl
 ## Features
 
 - [Native Tauri runtime](./native-tauri.md) covers isolated launch, library chrome, and native config isolation.
+- [Home dashboard](./home-dashboard.md) covers the title bar, two-column Home layout, and real study-ledger data.
 - [Course navigation](./course-navigation.md) covers opening the seeded course and moving between lessons.
 - [Video playback](./video-playback.md) covers playing the selected lesson in the native window.
 - [Notes](./notes.md) covers writing and saving a lesson note.

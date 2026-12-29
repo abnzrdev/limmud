@@ -3,7 +3,7 @@
 .desktop-shell {
   display: grid;
   grid-template-columns: t.$size-rail minmax(0, t.$fraction-1fr);
-  grid-template-rows: t.$size-titlebar minmax(0, t.$fraction-1fr);
+  grid-template-rows: t.$space-8 minmax(0, t.$fraction-1fr);
   width: 100%;
   height: t.$viewport-100dvh;
   overflow: hidden;
@@ -35,11 +35,13 @@
   }
 }
 .desktop-windowbar {
-  grid-column: t.$grid-content-column;
+  grid-column: 1 / #{t.$grid-last-line};
   grid-row: 1;
   display: flex;
   justify-content: flex-end;
-  background: var(--app-bg);
+  min-height: t.$space-8;
+  background: var(--app-chrome-bg, var(--app-panel-bg));
+  border-bottom: t.$size-1px solid var(--app-border);
   z-index: t.$layer-window-controls;
 }
 .window-controls {
@@ -48,20 +50,20 @@
 }
 .window-control {
   width: t.$size-window-button;
-  min-height: t.$size-titlebar;
-  height: t.$size-titlebar;
+  min-height: t.$space-8;
+  height: t.$space-8;
   border: 0;
   border-radius: 0;
   padding: 0;
   background: transparent;
-  color: var(--app-muted);
+  color: var(--app-chrome-copy, var(--app-muted));
   svg {
     width: t.$space-3;
     height: t.$space-3;
   }
 }
 .window-control:hover {
-  background: var(--app-surface-strong);
+  background: var(--app-chrome-hover, var(--app-surface-strong));
 }
 .window-control--close:hover {
   background: t.$color-window-close;
@@ -69,7 +71,7 @@
 }
 .window-controls-error {
   position: fixed;
-  top: t.$size-titlebar;
+  top: t.$space-8;
   right: t.$space-2;
   padding: t.$space-3;
   max-width: t.$size-dialog-width;
@@ -83,6 +85,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background: var(--app-bg);
 }
 .desktop-view {
   height: 100%;
@@ -91,14 +94,14 @@
 }
 .navigation-rail {
   grid-column: 1;
-  grid-row: 1 / #{t.$grid-last-line};
+  grid-row: t.$grid-content-column;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: t.$space-4;
   min-height: 0;
   padding: t.$space-3 t.$space-2;
-  background: var(--app-panel-bg);
+  background: var(--app-chrome-bg, var(--app-panel-bg));
   border-right: t.$size-1px solid var(--app-border);
   z-index: t.$layer-30;
 }
@@ -128,19 +131,23 @@
   border: 0;
   border-radius: t.$radius-sm;
   background: transparent;
-  color: var(--app-muted);
+  color: var(--app-chrome-copy, var(--app-muted));
   text-decoration: none;
   cursor: pointer;
 }
 .rail-button:hover,
 .navigation-rail summary:hover {
-  color: var(--app-copy);
-  background: var(--app-surface-strong);
+  color: var(--app-chrome-active-copy, var(--app-copy));
+  background: var(--app-chrome-hover, var(--app-surface-strong));
 }
 .rail-button[aria-current="page"],
 .rail-button[aria-pressed="true"] {
-  color: var(--app-copy);
-  background: var(--app-surface-strong);
+  color: var(--app-chrome-active-copy, var(--app-copy));
+  background: var(--app-chrome-active, var(--app-surface-strong));
+}
+.desktop-windowbar button:focus-visible,
+.navigation-rail :is(.rail-button, summary):focus-visible {
+  outline-color: var(--app-chrome-focus, var(--app-accent));
 }
 .rail-divider {
   width: 50%;
@@ -923,7 +930,7 @@
 }
 .study-terminal--maximized {
   position: fixed;
-  top: t.$size-titlebar;
+  top: t.$space-8;
   left: t.$size-rail;
   right: 0;
   bottom: 0;

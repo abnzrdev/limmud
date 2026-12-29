@@ -22,6 +22,21 @@ it("measures known black/white contrast correctly", () => {
   expect(contrastRatio("#FFFFFF", "#FFFFFF")).toBe(1);
 });
 
+it("restores Forest Light from its saved swatches with readable chrome and ordered heat levels", () => {
+  const preset = palettePresets.find(({ name }) => name === "Forest Light");
+  expect(preset).toBeDefined();
+  const tokens = paletteTokens(parsePalette(preset!.colors.join(" "))!, "light");
+  expect(tokens["--app-bg"]).toBe("#F7F6F2");
+  expect(contrastRatio(tokens["--app-chrome-copy"], tokens["--app-chrome-bg"])).toBeGreaterThan(
+    4.5,
+  );
+  const levels = Array.from({ length: 5 }, (_, index) =>
+    contrastRatio(tokens["--app-heat-" + index], tokens["--app-bg"]),
+  );
+  expect(levels).toEqual([...levels].sort((a, b) => a - b));
+  expect(new Set(levels).size).toBe(5);
+});
+
 describe.each(["dark", "light"] as const)("%s palette", (theme) => {
   it("keeps text and actions readable for presets and extreme custom colors", () => {
     const palettes = [

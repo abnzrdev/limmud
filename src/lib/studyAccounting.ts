@@ -192,6 +192,37 @@ export function annualHeatmap(
     .map((day) => ({ date: day.date, seconds: day.seconds }));
 }
 
+/** Duration thresholds for the four heatmap shades, in seconds. */
+export const HEATMAP_THRESHOLDS = [1, 15 * 60, 30 * 60, 60 * 60] as const;
+
+export function heatmapIntensity(seconds: number): 0 | 1 | 2 | 3 | 4 {
+  if (seconds >= HEATMAP_THRESHOLDS[3]) return 4;
+  if (seconds >= HEATMAP_THRESHOLDS[2]) return 3;
+  if (seconds >= HEATMAP_THRESHOLDS[1]) return 2;
+  if (seconds >= HEATMAP_THRESHOLDS[0]) return 1;
+  return 0;
+}
+
+export function annualHeatmapGrid(
+  ledger: StudyLedger,
+  year: number,
+  today = localDateKey(new Date()),
+): Array<{ date: string; seconds: number; future: boolean; weekday: number }> {
+  const days: Array<{ date: string; seconds: number; future: boolean; weekday: number }> = [];
+  const cursor = new Date(year, 0, 1);
+  while (cursor.getFullYear() === year) {
+    const date = localDateKey(cursor);
+    days.push({
+      date,
+      seconds: date <= today ? (ledger.days[date]?.seconds ?? 0) : 0,
+      future: date > today,
+      weekday: cursor.getDay(),
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return days;
+}
+
 export function appendRecentActivity(ledger: StudyLedger, event: RecentActivityEvent): StudyLedger {
   if (!event.id || !event.courseRoot || !event.target || !event.at) return ledger;
   if (ledger.recentActivity.some((item) => item.id === event.id)) return ledger;

@@ -1,9 +1,6 @@
 @use "../../styles/abstracts/tokens" as t;
 
 // Shared controls keep embedded tools consistent with the application chrome.
-:is(.desktop-shell, .study-dialog) :is(h1, h2, h3, h4, h5, h6) {
-  font-family: t.$font-family-ui;
-}
 :is(.desktop-shell, .study-dialog) input::placeholder {
   font-family: inherit;
   color: var(--app-muted);

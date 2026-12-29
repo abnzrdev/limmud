@@ -98,6 +98,7 @@ function isolatedEnv(profileDir, cdpPort) {
     LOCALAPPDATA: path.join(profileDir, "AppData", "Local"),
     CARGO_HOME: process.env.CARGO_HOME || path.join(home, ".cargo"),
     RUSTUP_HOME: process.env.RUSTUP_HOME || path.join(home, ".rustup"),
+    WEBVIEW2_USER_DATA_FOLDER: path.join(profileDir, "WebView2"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort} --remote-allow-origins=*`,
   };
 }
@@ -236,7 +237,7 @@ class Cdp {
   }
 }
 
-async function withPage(fn) {
+export async function withPage(fn) {
   const state = readState();
   const page = await waitForCdp(state.cdpPort, 15000);
   const cdp = new Cdp(page.webSocketDebuggerUrl);
@@ -337,7 +338,16 @@ async function removeRunRoot(runRoot, runId) {
   throw lastError;
 }
 
-async function launch() {
+async function launch({ restart = false } = {}) {
+  const previous = restart ? readState() : null;
+  if (previous) {
+    if (!isIsolatedRunRoot(previous.runRoot, previous.runId, os.tmpdir())) {
+      fail("Refusing to restart outside the isolated verification directory.");
+    }
+    for (const pid of liveRunPids(previous)) killTree(pid);
+    const deadline = Date.now() + 10000;
+    while ((await portOpen(1420)) && Date.now() < deadline) await sleep(250);
+  }
   if (fs.existsSync(STATE_PATH)) {
     const existing = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (existing.pid && runAlive(existing)) {
@@ -348,14 +358,18 @@ async function launch() {
     fail("Port 1420 is already in use. Refusing to share a Vite/Tauri dev server.");
   }
 
-  const runId = `${Date.now()}-${createHash("sha1").update(String(Math.random())).digest("hex").slice(0, 8)}`;
+  const runId =
+    previous?.runId ??
+    `${Date.now()}-${createHash("sha1").update(String(Math.random())).digest("hex").slice(0, 8)}`;
   const runRoot = path.join(os.tmpdir(), `melha-verify-${runId}`);
   const profileDir = path.join(runRoot, "profile");
   const courseRoot = path.join(profileDir, COURSE_NAME);
   fs.mkdirSync(path.join(profileDir, "AppData", "Roaming"), { recursive: true });
   fs.mkdirSync(path.join(profileDir, "AppData", "Local"), { recursive: true });
-  seedCourse(courseRoot);
-  seedConfig(profileDir, courseRoot);
+  if (!previous) {
+    seedCourse(courseRoot);
+    seedConfig(profileDir, courseRoot);
+  }
 
   const cdpPort = await freePort();
   const logPath = path.join(runRoot, "tauri-dev.log");
@@ -396,11 +410,20 @@ async function launch() {
         lastText = String(
           (await cdp.evaluate(`document.body ? document.body.innerText.slice(0, 500) : ""`)) || "",
         );
-        if (lastText.includes("Your courses")) return;
+        if (lastText.includes("Learning activity")) {
+          const isolated = await cdp.evaluate(`(async () => {
+            const config = await window.__TAURI_INTERNALS__.invoke("read_app_config");
+            const courses = JSON.parse(config.knownCourses || "[]");
+            return config.lastOpenedCourse === ${JSON.stringify(courseRoot)}
+              && courses.length === 1 && courses[0].root === config.lastOpenedCourse;
+          })()`);
+          if (!isolated) throw new Error("Native config does not contain only the seeded course.");
+          return;
+        }
         await sleep(500);
       }
       throw new Error(
-        `Melha window opened, but the library heading Your courses never appeared. Last page text: ${lastText}`,
+        `Melha window opened, but the Home dashboard never appeared. Last page text: ${lastText}`,
       );
     });
   } catch (error) {
@@ -422,6 +445,8 @@ async function doctor() {
     cdp: false,
     isolatedConfig: fs.existsSync(state.configPath),
     isolatedCourse: fs.existsSync(state.courseRoot),
+    isolatedWebView:
+      process.platform !== "win32" || fs.existsSync(path.join(state.profileDir, "WebView2")),
     heading: null,
     userConfigUntouchedHint: state.configPath.includes("melha-verify-"),
   };
@@ -440,6 +465,7 @@ async function doctor() {
     report.pidAlive &&
     report.cdp &&
     report.isolatedConfig &&
+    report.isolatedWebView &&
     report.isolatedCourse &&
     report.userConfigUntouchedHint;
   console.log(JSON.stringify({ ok, ...report, state }, null, 2));
@@ -656,6 +682,7 @@ async function cleanup() {
 
 const commands = {
   launch,
+  restart: () => launch({ restart: true }),
   doctor,
   click,
   fill,
@@ -677,7 +704,7 @@ if (isDirectRun) {
   const command = args._[0];
   if (!command || !commands[command]) {
     fail(
-      "Usage: node .cursor/skills/verify-melha/scripts/control-melha.mjs <launch|doctor|click|fill|wait|snapshot|screenshot|eval|files|cleanup> [options]",
+      "Usage: node .cursor/skills/verify-melha/scripts/control-melha.mjs <launch|restart|doctor|click|fill|wait|snapshot|screenshot|eval|files|cleanup> [options]",
     );
   }
   await commands[command](args);

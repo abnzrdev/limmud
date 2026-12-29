@@ -83,6 +83,7 @@ export function AppearanceControl({
                 onChange={() => {
                   setColors(preset.colors);
                   setCustom(preset.colors.join(" "));
+                  if (preset.name === "Forest Light" && theme === "dark") onToggleTheme();
                   setError("");
                 }}
               />

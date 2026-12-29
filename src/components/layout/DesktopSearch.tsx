@@ -1,4 +1,4 @@
-import { Binoculars, FileText, Folder, Play, Search } from "lucide-react";
+import { FileText, Folder, Play, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AppModel } from "../../hooks/useAppModel";
 import { searchStudyLibrary, type SearchKind, type StudySearchItem } from "../../lib/desktopSearch";
@@ -65,7 +65,7 @@ export function DesktopSearch({
       </div>
       {!query.trim() ? (
         <div className="search-empty">
-          <Binoculars className="search-illustration" aria-hidden="true" />
+          <Search className="search-illustration" aria-hidden="true" />
           <strong>Enter keywords to search</strong>
           <p>Your courses and local materials stay on this device.</p>
         </div>
