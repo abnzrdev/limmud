@@ -244,12 +244,80 @@ async function withPage(fn) {
 }
 
 function pidAlive(pid) {
+  if (!pid) return false;
   try {
     process.kill(pid, 0);
     return true;
   } catch {
     return false;
   }
+}
+
+export function descendantPids(rootPid, processes) {
+  const children = new Map();
+  for (const proc of processes) {
+    const parent = Number(proc.parentProcessId);
+    const pid = Number(proc.processId);
+    if (!parent || !pid) continue;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(pid);
+  }
+  const found = [];
+  const stack = [...(children.get(Number(rootPid)) || [])];
+  const seen = new Set();
+  while (stack.length) {
+    const pid = stack.pop();
+    if (seen.has(pid)) continue;
+    seen.add(pid);
+    found.push(pid);
+    stack.push(...(children.get(pid) || []));
+  }
+  return found;
+}
+
+export function isInstalledMelha(proc) {
+  const executable = String(proc?.executablePath || proc?.commandLine || "")
+    .replace(/\//g, "\\")
+    .toLowerCase();
+  return executable.includes("\\appdata\\local\\melha\\limmud.exe");
+}
+
+function listWindowsProcesses() {
+  const result = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress",
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.status !== 0 || !result.stdout.trim()) return [];
+  const parsed = JSON.parse(result.stdout);
+  const rows = Array.isArray(parsed) ? parsed : [parsed];
+  return rows.map((row) => ({
+    processId: Number(row.ProcessId),
+    parentProcessId: Number(row.ParentProcessId),
+    executablePath: row.ExecutablePath || "",
+    commandLine: row.CommandLine || "",
+  }));
+}
+
+function liveRunPids(state) {
+  const pids = new Set();
+  if (state.pid && pidAlive(state.pid)) pids.add(Number(state.pid));
+  if (process.platform !== "win32" || !state.pid) return [...pids];
+  const processes = listWindowsProcesses();
+  for (const pid of descendantPids(state.pid, processes)) {
+    const proc = processes.find((entry) => entry.processId === pid);
+    if (proc && isInstalledMelha(proc)) continue;
+    if (pidAlive(pid)) pids.add(pid);
+  }
+  return [...pids];
+}
+
+function runAlive(state) {
+  return liveRunPids(state).length > 0;
 }
 
 function killTree(pid) {
@@ -269,10 +337,25 @@ function killTree(pid) {
   }
 }
 
+async function removeRunRoot(runRoot) {
+  if (!runRoot || !fs.existsSync(runRoot)) return;
+  let lastError;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      fs.rmSync(runRoot, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      lastError = error;
+      await sleep(400);
+    }
+  }
+  throw lastError;
+}
+
 async function launch() {
   if (fs.existsSync(STATE_PATH)) {
     const existing = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-    if (existing.pid && pidAlive(existing.pid)) {
+    if (existing.pid && runAlive(existing)) {
       fail("A verification instance is already running. Run cleanup before launching again.");
     }
   }
@@ -334,6 +417,7 @@ async function launch() {
       );
     });
   } catch (error) {
+    for (const pid of liveRunPids({ pid: child.pid })) killTree(pid);
     killTree(child.pid);
     fail(`Launch failed: ${error instanceof Error ? error.message : error}\nSee ${logPath}`);
   }
@@ -345,7 +429,9 @@ async function launch() {
 async function doctor() {
   const state = readState();
   const report = {
-    pidAlive: pidAlive(state.pid),
+    pidAlive: runAlive(state),
+    recordedPidAlive: pidAlive(state.pid),
+    livePids: liveRunPids(state),
     port1420: await portOpen(1420),
     cdp: false,
     isolatedConfig: fs.existsSync(state.configPath),
@@ -572,17 +658,15 @@ async function cleanup() {
     return;
   }
   const state = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-  killTree(state.pid);
+  const livePids = liveRunPids(state);
+  for (const pid of livePids) killTree(pid);
+  if (state.pid) killTree(state.pid);
   await sleep(1000);
-  if (state.runRoot && fs.existsSync(state.runRoot)) {
-    fs.rmSync(state.runRoot, { recursive: true, force: true });
-  }
+  if (state.runRoot) await removeRunRoot(state.runRoot);
   fs.rmSync(STATE_PATH, { force: true });
   console.log(JSON.stringify({ ok: true, cleaned: true, artifacts: ARTIFACTS_DIR }, null, 2));
 }
 
-const args = parseArgs(process.argv.slice(2));
-const command = args._[0];
 const commands = {
   launch,
   doctor,
@@ -596,10 +680,17 @@ const commands = {
   cleanup,
 };
 
-if (!command || !commands[command]) {
-  fail(
-    "Usage: node .cursor/skills/verify-melha/scripts/control-melha.mjs <launch|doctor|click|fill|wait|snapshot|screenshot|eval|files|cleanup> [options]",
-  );
-}
+const isDirectRun =
+  Boolean(process.argv[1]) &&
+  path.resolve(fileURLToPath(import.meta.url)).toLowerCase() === path.resolve(process.argv[1]).toLowerCase();
 
-await commands[command](args);
+if (isDirectRun) {
+  const args = parseArgs(process.argv.slice(2));
+  const command = args._[0];
+  if (!command || !commands[command]) {
+    fail(
+      "Usage: node .cursor/skills/verify-melha/scripts/control-melha.mjs <launch|doctor|click|fill|wait|snapshot|screenshot|eval|files|cleanup> [options]",
+    );
+  }
+  await commands[command](args);
+}
