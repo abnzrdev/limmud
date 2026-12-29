@@ -1,9 +1,11 @@
 import gzip
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 from scripts.dictionary.build_dictionary_pack import BuildOptions, build_pack
@@ -19,7 +21,7 @@ class DictionaryPackBuilderTests(unittest.TestCase):
             recap = build_pack(BuildOptions(input=FIXTURE, output=output, include_etymology=True))
             self.assertEqual(recap["entry_count"], 4)
             self.assertEqual(recap["sources"], ["kaikki-wiktionary"])
-            with sqlite3.connect(output) as db:
+            with closing(sqlite3.connect(output)) as db:
                 self.assertEqual(db.execute("select count(*) from entries where headword='run'").fetchone()[0], 2)
                 self.assertEqual(db.execute("select definition from senses order by id limit 1").fetchone()[0], "To move swiftly on foot.")
                 self.assertEqual(db.execute("select ipa, region, audio_filename from pronunciations").fetchone(), ("/ɹʌn/", "US", "en-us-run.ogg"))
@@ -61,7 +63,7 @@ class DictionaryPackBuilderTests(unittest.TestCase):
             second = Path(directory) / "second.dict.sqlite"
             build_pack(BuildOptions(input=FIXTURE, output=first))
             build_pack(BuildOptions(input=FIXTURE, output=second))
-            with sqlite3.connect(first) as a, sqlite3.connect(second) as b:
+            with closing(sqlite3.connect(first)) as a, closing(sqlite3.connect(second)) as b:
                 stable = lambda db: [line for line in db.iterdump() if "'build_date'" not in line]
                 self.assertEqual(stable(a), stable(b))
 
@@ -73,10 +75,33 @@ class DictionaryPackBuilderTests(unittest.TestCase):
             recap = build_pack(BuildOptions(input=FIXTURE, output=output, wordnet=archive))
             self.assertEqual(recap["wordnet_synset_count"], 2)
             self.assertEqual(recap["sources"], ["kaikki-wiktionary", "open-english-wordnet-2025"])
-            with sqlite3.connect(output) as db:
+            with closing(sqlite3.connect(output)) as db:
                 self.assertEqual(set(row[0] for row in db.execute("select lemma from wordnet_lemmas")), {"run", "running", "move"})
                 self.assertEqual(db.execute("select relation_type from wordnet_relations").fetchone()[0], "hypernym")
                 self.assertEqual(db.execute("select license_name from dictionary_sources where source_key='open-english-wordnet-2025'").fetchone()[0], "CC BY 4.0")
+
+    def test_built_pack_can_be_replaced_and_removed_immediately(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "fixture.dict.sqlite"
+            build_pack(BuildOptions(input=FIXTURE, output=output))
+            replacement = Path(directory) / "replacement.dict.sqlite"
+            build_pack(BuildOptions(input=FIXTURE, output=replacement))
+            os.replace(replacement, output)
+            with closing(sqlite3.connect(output)) as db:
+                self.assertEqual(db.execute("select value from pack_metadata where key='build_complete'").fetchone()[0], "1")
+            output.unlink()
+            self.assertFalse(output.exists())
+            self.assertEqual(list(Path(directory).glob("*.tmp")), [])
+
+    def test_overwrite_replaces_an_existing_pack(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "existing.dict.sqlite"
+            build_pack(BuildOptions(input=FIXTURE, output=output))
+            recap = build_pack(BuildOptions(input=FIXTURE, output=output, overwrite=True, limit=1))
+            self.assertEqual(recap["entry_count"], 1)
+            with closing(sqlite3.connect(output)) as db:
+                self.assertEqual(db.execute("select count(*) from entries").fetchone()[0], 1)
+            self.assertEqual(list(Path(directory).glob("*.tmp")), [])
 
     def test_rejects_wrong_wordnet_filename_and_archive_shape(self):
         with tempfile.TemporaryDirectory() as directory:
