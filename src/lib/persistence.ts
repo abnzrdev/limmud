@@ -1,3 +1,5 @@
+import { parseLessonTags } from "./lessonTags";
+import { emptyStudyLedger, sanitizeStudyLedger, type StudyLedger } from "./studyAccounting";
 export interface TodoItem {
   id: string;
   label: string;
@@ -5,6 +7,7 @@ export interface TodoItem {
 }
 
 export interface LessonState {
+  lessonTags?: Record<string, string[]>;
   timerMode: "focus" | "stopwatch";
   timerPreset: number;
   todos: TodoItem[];
@@ -52,6 +55,7 @@ export interface GlobalConfigRecord {
   workspaceLayout?: string;
   dictionaryLayout?: string;
   knownCourses?: string;
+  studyLedger?: string;
 }
 
 export interface KnownCourse {
@@ -61,9 +65,12 @@ export interface KnownCourse {
   coverPath: string | null;
 }
 
-export type ToolPanelKey = "stats" | "resources" | "bookmarks" | "timer" | "todos";
+export type ToolPanelKey =
+  "stats" | "resources" | "bookmarks" | "timer" | "todos" | "notes" | "terminal";
 
 export interface WorkspaceLayout {
+  notesDock?: "right" | "bottom";
+  terminalDock?: "right" | "bottom";
   courseSize: number;
   rightSize: number;
   verticalSplit: number;
@@ -95,6 +102,7 @@ export interface GlobalConfig {
   workspaceLayout: WorkspaceLayout;
   dictionaryLayout: DictionaryLayoutState;
   knownCourses: KnownCourse[];
+  studyLedger: StudyLedger;
 }
 
 function sanitizeKnownCourses(value: unknown): KnownCourse[] {
@@ -102,38 +110,80 @@ function sanitizeKnownCourses(value: unknown): KnownCourse[] {
   return value.flatMap((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     const source = item as Record<string, unknown>;
-    if (typeof source.root !== "string" || !source.root.trim() ||
-        typeof source.name !== "string" || !source.name.trim() ||
-        typeof source.lastOpenedAt !== "string" || Number.isNaN(Date.parse(source.lastOpenedAt))) return [];
-    return [{
-      root: source.root,
-      name: source.name,
-      lastOpenedAt: source.lastOpenedAt,
-      coverPath: typeof source.coverPath === "string" && source.coverPath ? source.coverPath : null,
-    }];
+    if (
+      typeof source.root !== "string" ||
+      !source.root.trim() ||
+      typeof source.name !== "string" ||
+      !source.name.trim() ||
+      typeof source.lastOpenedAt !== "string" ||
+      Number.isNaN(Date.parse(source.lastOpenedAt))
+    )
+      return [];
+    return [
+      {
+        root: source.root,
+        name: source.name,
+        lastOpenedAt: source.lastOpenedAt,
+        coverPath:
+          typeof source.coverPath === "string" && source.coverPath ? source.coverPath : null,
+      },
+    ];
   });
 }
 
-const toolPanelKeys: ToolPanelKey[] = ["stats", "resources", "bookmarks", "timer", "todos"];
+const toolPanelKeys: ToolPanelKey[] = [
+  "stats",
+  "resources",
+  "bookmarks",
+  "timer",
+  "todos",
+  "notes",
+  "terminal",
+];
 
 export function sanitizeWorkspaceLayout(value: unknown): WorkspaceLayout {
-  const source = value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-  let courseSize = typeof source.courseSize === "number" && Number.isFinite(source.courseSize) && source.courseSize >= 10 && source.courseSize <= 24
-    ? source.courseSize
-    : defaultWorkspaceLayout.courseSize;
-  const rightSize = typeof source.rightSize === "number" && Number.isFinite(source.rightSize) && source.rightSize >= 20 && source.rightSize <= 55
-    ? source.rightSize
-    : defaultWorkspaceLayout.rightSize;
+  const source =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  let courseSize =
+    typeof source.courseSize === "number" &&
+    Number.isFinite(source.courseSize) &&
+    source.courseSize >= 10 &&
+    source.courseSize <= 24
+      ? source.courseSize
+      : defaultWorkspaceLayout.courseSize;
+  const rightSize =
+    typeof source.rightSize === "number" &&
+    Number.isFinite(source.rightSize) &&
+    source.rightSize >= 20 &&
+    source.rightSize <= 55
+      ? source.rightSize
+      : defaultWorkspaceLayout.rightSize;
   if (courseSize + rightSize > 72) courseSize = defaultWorkspaceLayout.courseSize;
-  const verticalSplit = typeof source.verticalSplit === "number" && Number.isFinite(source.verticalSplit) && source.verticalSplit >= 30 && source.verticalSplit <= 75
-    ? source.verticalSplit
-    : defaultWorkspaceLayout.verticalSplit;
+  const verticalSplit =
+    typeof source.verticalSplit === "number" &&
+    Number.isFinite(source.verticalSplit) &&
+    source.verticalSplit >= 30 &&
+    source.verticalSplit <= 75
+      ? source.verticalSplit
+      : defaultWorkspaceLayout.verticalSplit;
   const openTools = Array.isArray(source.openTools)
-    ? [...new Set(source.openTools.filter((key): key is ToolPanelKey => toolPanelKeys.includes(key as ToolPanelKey)))].slice(0, 2)
+    ? [
+        ...new Set(
+          source.openTools.filter((key): key is ToolPanelKey =>
+            toolPanelKeys.includes(key as ToolPanelKey),
+          ),
+        ),
+      ].slice(0, 2)
     : defaultWorkspaceLayout.openTools;
   return {
+    ...(source.notesDock === "right" || source.notesDock === "bottom"
+      ? { notesDock: source.notesDock }
+      : {}),
+    ...(source.terminalDock === "right" || source.terminalDock === "bottom"
+      ? { terminalDock: source.terminalDock }
+      : {}),
     courseSize,
     rightSize,
     verticalSplit,
@@ -144,13 +194,15 @@ export function sanitizeWorkspaceLayout(value: unknown): WorkspaceLayout {
 }
 
 export function sanitizeDictionaryLayout(value: unknown): DictionaryLayoutState {
-  const width = value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>).width
-    : undefined;
+  const width =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>).width
+      : undefined;
   return {
-    width: typeof width === "number" && Number.isFinite(width) && width >= 360 && width <= 620
-      ? width
-      : defaultDictionaryLayout.width,
+    width:
+      typeof width === "number" && Number.isFinite(width) && width >= 360 && width <= 620
+        ? width
+        : defaultDictionaryLayout.width,
   };
 }
 
@@ -165,14 +217,14 @@ function sanitizeTimerPresets(value: unknown): number[] {
 
 export function withDefaultGlobalConfig(value: Record<string, unknown>): GlobalConfig {
   return {
-    lastOpenedCourse:
-      typeof value.lastOpenedCourse === "string" ? value.lastOpenedCourse : null,
+    lastOpenedCourse: typeof value.lastOpenedCourse === "string" ? value.lastOpenedCourse : null,
     theme: value.theme === "light" ? "light" : "dark",
     timerPresets: sanitizeTimerPresets(value.timerPresets),
     windowBounds: value.windowBounds ?? null,
     workspaceLayout: sanitizeWorkspaceLayout(value.workspaceLayout),
     dictionaryLayout: sanitizeDictionaryLayout(value.dictionaryLayout),
     knownCourses: sanitizeKnownCourses(value.knownCourses),
+    studyLedger: sanitizeStudyLedger(value.studyLedger ?? emptyStudyLedger()),
   };
 }
 
@@ -207,9 +259,7 @@ export function createTodoItem(label: string): TodoItem {
 }
 
 export function toggleTodoItem(items: TodoItem[], targetId: string): TodoItem[] {
-  return items.map((item) =>
-    item.id === targetId ? { ...item, done: !item.done } : item,
-  );
+  return items.map((item) => (item.id === targetId ? { ...item, done: !item.done } : item));
 }
 
 export function serializeLessonStateRecord(
@@ -224,6 +274,7 @@ export function serializeLessonStateRecord(
     videoProgress: JSON.stringify(value.videoProgress),
     completedLessons: JSON.stringify(value.completedLessons),
     bookmarkedLessons: JSON.stringify(value.bookmarkedLessons),
+    lessonTags: JSON.stringify(value.lessonTags ?? {}),
     studyStats: JSON.stringify(value.studyStats),
   };
 }
@@ -284,6 +335,7 @@ export function deserializeLessonStateRecord(
     videoProgress,
     completedLessons,
     bookmarkedLessons,
+    lessonTags: parseLessonTags(value.lessonTags),
     studyStats,
   };
 }
@@ -295,7 +347,7 @@ export function recordStudySeconds(
   source: StudyActivitySource = "video",
 ): StudyStats {
   const addedSeconds = Math.max(0, Math.floor(seconds));
-  if (addedSeconds < 1) {
+  if (addedSeconds < 1 || !isValidCalendarDate(today)) {
     return current;
   }
 
@@ -304,9 +356,7 @@ export function recordStudySeconds(
     ? isPreviousDay(current.lastStudyDate, today)
     : false;
 
-  const todayBySource = sameDay
-    ? current.todayBySource
-    : { videoSeconds: 0, terminalSeconds: 0 };
+  const todayBySource = sameDay ? current.todayBySource : { videoSeconds: 0, terminalSeconds: 0 };
   const sourceKey = source === "terminal" ? "terminalSeconds" : "videoSeconds";
 
   return {
@@ -360,9 +410,7 @@ function repairSourceStats(value: unknown, total: number): StudySourceStats {
 }
 
 function nonNegativeInteger(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value)
-    ? Math.max(0, Math.floor(value))
-    : 0;
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 }
 
 export function localDateKey(date: Date): string {
@@ -379,12 +427,22 @@ function isPreviousDay(previous: string, today: string): boolean {
 }
 
 function dateOrdinal(value: string): number | null {
+  if (!isValidCalendarDate(value)) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
-    return null;
-  }
-
+  if (!match) return null;
   return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000;
+}
+
+function isValidCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 export function serializeGlobalConfigRecord(value: {
@@ -395,6 +453,7 @@ export function serializeGlobalConfigRecord(value: {
   workspaceLayout?: WorkspaceLayout;
   dictionaryLayout?: DictionaryLayoutState;
   knownCourses?: KnownCourse[];
+  studyLedger?: StudyLedger;
 }): GlobalConfigRecord {
   return {
     lastOpenedCourse: value.lastOpenedCourse ?? undefined,
@@ -403,6 +462,7 @@ export function serializeGlobalConfigRecord(value: {
     workspaceLayout: JSON.stringify(sanitizeWorkspaceLayout(value.workspaceLayout)),
     dictionaryLayout: JSON.stringify(sanitizeDictionaryLayout(value.dictionaryLayout)),
     knownCourses: JSON.stringify(sanitizeKnownCourses(value.knownCourses)),
+    studyLedger: JSON.stringify(sanitizeStudyLedger(value.studyLedger ?? emptyStudyLedger())),
   };
 }
 
@@ -413,6 +473,7 @@ export function deserializeGlobalConfigRecord(
   let workspaceLayout: unknown;
   let dictionaryLayout: unknown;
   let knownCourses: unknown;
+  let studyLedger: unknown;
   try {
     const parsed = JSON.parse(value.timerPresets ?? "[25,50,90]");
     timerPresets = sanitizeTimerPresets(parsed);
@@ -434,6 +495,11 @@ export function deserializeGlobalConfigRecord(
   } catch {
     knownCourses = [];
   }
+  try {
+    studyLedger = JSON.parse(value.studyLedger ?? "null");
+  } catch {
+    studyLedger = emptyStudyLedger();
+  }
 
   return withDefaultGlobalConfig({
     lastOpenedCourse: value.lastOpenedCourse ?? null,
@@ -442,5 +508,6 @@ export function deserializeGlobalConfigRecord(
     workspaceLayout,
     dictionaryLayout,
     knownCourses,
+    studyLedger,
   });
 }

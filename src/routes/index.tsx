@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { courses, courseProgress, allLessons } from "@/lib/demo-data";
 
-// The real Limmud desktop application (Tauri): Dashboard + workspace AppShell,
+// The real Melha desktop application (Tauri): Dashboard + workspace AppShell,
 // fully wired to useAppModel (Tauri folder dialogs, course scanning, notes,
 // persistence). Lazy-loaded and mounted client-side only — the legacy shell
 // reads `window` during mount (responsive breakpoints, Tauri detection), so it
@@ -23,14 +23,14 @@ const DesktopAppShell = lazy(() =>
   })),
 );
 
-function LimmudApp() {
+function MelhaApp() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) {
-    return <div className="app-loading" role="status">Limmud</div>;
+    return <div className="app-loading" role="status">Melha</div>;
   }
   return (
-    <Suspense fallback={<div className="app-loading" role="status">Limmud</div>}>
+    <Suspense fallback={<div className="app-loading" role="status">Melha</div>}>
       <DesktopAppShell />
     </Suspense>
   );
@@ -39,20 +39,20 @@ function LimmudApp() {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Limmud — Your course library" },
+      { title: "Melha — Your course library" },
       {
         name: "description",
         content:
-          "Limmud keeps your local Torah courses, lessons, bookmarks and notes in one calm study library.",
+          "Melha keeps your local Torah courses, lessons, bookmarks and notes in one calm study library.",
       },
-      { property: "og:title", content: "Limmud — Your course library" },
+      { property: "og:title", content: "Melha — Your course library" },
       {
         property: "og:description",
         content: "A calm study library for local video courses, notes and bookmarks.",
       },
     ],
   }),
-  component: LimmudApp,
+  component: MelhaApp,
 });
 
 // The Lovable design mockup for the library UI (demo data, static buttons).
@@ -116,7 +116,7 @@ function Library() {
           </div>
           <div className="grid">
             <strong className="font-[family-name:var(--font-display)] text-[1.05rem] tracking-tight">
-              Limmud
+              Melha
             </strong>
             <span className="text-xs text-muted-foreground">Course library</span>
           </div>

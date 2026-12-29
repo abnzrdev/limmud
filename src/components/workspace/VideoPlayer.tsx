@@ -70,9 +70,21 @@ export function VideoPlayer({
     }
   };
 
+  const resumeTimeRef = useRef(resumeTime);
+  const selectedEntryRef = useRef(selectedEntry);
+  const captureWatchedTimeRef = useRef(captureWatchedTime);
+  const flushWatchedTimeRef = useRef(flushWatchedTime);
+  const onStudyActivityChangeRef = useRef(onStudyActivityChange);
+  resumeTimeRef.current = resumeTime;
+  selectedEntryRef.current = selectedEntry;
+  captureWatchedTimeRef.current = captureWatchedTime;
+  flushWatchedTimeRef.current = flushWatchedTime;
+  onStudyActivityChangeRef.current = onStudyActivityChange;
+
   useEffect(() => {
     lastWatchTimeRef.current = null;
-    if (!selectedEntry || selectedEntry.kind !== "video") {
+    const entry = selectedEntryRef.current;
+    if (!entry || entry.kind !== "video") {
       sourceRequestRef.current += 1;
       setVideoSource(null);
       setSubtitleUrl(null);
@@ -84,19 +96,20 @@ export function VideoPlayer({
     sourceRequestRef.current = requestId;
     let active = true;
     const watchedElement = videoRef.current;
-    const lessonId = selectedEntry.relativePath;
-    const initialTime = resumeTime;
+    const lessonId = entry.relativePath;
+    const initialTime = resumeTimeRef.current;
     const shouldAutoPlay = autoPlay;
     recordMediaEvent("source-request", watchedElement, lessonId);
     setVideoError(null);
     setPlaybackError(null);
     setOpenError(null);
     setVideoSource(null);
-    onStudyActivityChange?.(false);
+    onStudyActivityChangeRef.current?.(false);
 
-    const loadUrl = courseRoot && isTauriRuntime()
-      ? courseMediaUrl(courseRoot, selectedEntry.absolutePath)
-      : Promise.resolve(toMediaUrl(selectedEntry.absolutePath));
+    const loadUrl =
+      courseRoot && isTauriRuntime()
+        ? courseMediaUrl(courseRoot, entry.absolutePath)
+        : Promise.resolve(toMediaUrl(entry.absolutePath));
 
     void loadUrl
       .then((url) => {
@@ -125,15 +138,21 @@ export function VideoPlayer({
     return () => {
       active = false;
       sourceRequestRef.current += 1;
-      onStudyActivityChange?.(false);
+      onStudyActivityChangeRef.current?.(false);
       if (watchedElement && lastWatchTimeRef.current !== null) {
-        captureWatchedTime(watchedElement.currentTime);
+        captureWatchedTimeRef.current(watchedElement.currentTime);
       }
-      flushWatchedTime(true);
+      flushWatchedTimeRef.current(true);
       watchedRemainderRef.current = 0;
       lastWatchTimeRef.current = null;
     };
-  }, [autoPlay, courseRoot, selectedEntry?.absolutePath, selectedEntry?.kind, selectedEntry?.relativePath]);
+  }, [
+    autoPlay,
+    courseRoot,
+    selectedEntry?.absolutePath,
+    selectedEntry?.kind,
+    selectedEntry?.relativePath,
+  ]);
 
   useEffect(() => {
     if (!subtitleEntry || subtitleEntry.kind !== "subtitle") {
@@ -200,9 +219,7 @@ export function VideoPlayer({
     );
   }
 
-  const activeSource = videoSource?.lessonId === selectedEntry.relativePath
-    ? videoSource
-    : null;
+  const activeSource = videoSource?.lessonId === selectedEntry.relativePath ? videoSource : null;
 
   const openInSystemPlayer = async () => {
     if (!courseRoot) {
@@ -241,12 +258,7 @@ export function VideoPlayer({
         onError={(event) => {
           const errorDetails = describeVideoError(event.currentTarget.error);
           setVideoError(errorDetails);
-          recordMediaEvent(
-            "error",
-            event.currentTarget,
-            activeSource?.lessonId,
-            errorDetails.code,
-          );
+          recordMediaEvent("error", event.currentTarget, activeSource?.lessonId, errorDetails.code);
         }}
         onPlay={(event) => {
           if (!activeSource) return;
@@ -289,7 +301,9 @@ export function VideoPlayer({
           setPlaybackError(null);
           recordMediaEvent("playing", event.currentTarget, activeSource?.lessonId);
           onStudyActivityChange?.(
-            !event.currentTarget.paused && !event.currentTarget.ended && !event.currentTarget.seeking,
+            !event.currentTarget.paused &&
+              !event.currentTarget.ended &&
+              !event.currentTarget.seeking,
           );
         }}
         onTimeUpdate={(event) => {
@@ -333,7 +347,9 @@ export function VideoPlayer({
         subtitleUrl={subtitleUrl}
       />
       {playbackError ? (
-        <div className="workspace-playback-error" role="alert">{playbackError}</div>
+        <div className="workspace-playback-error" role="alert">
+          {playbackError}
+        </div>
       ) : null}
       <button className="workspace-open-button" type="button" onClick={openInSystemPlayer}>
         <ExternalLink aria-hidden="true" />

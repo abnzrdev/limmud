@@ -79,11 +79,21 @@ fn pty_size(cols: u16, rows: u16) -> Result<PtySize, String> {
     })
 }
 
-fn default_shell() -> PathBuf {
-    std::env::var_os("SHELL")
+fn default_shell() -> Result<PathBuf, String> {
+    #[cfg(windows)]
+    {
+        let roots = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"];
+        return roots.into_iter()
+            .filter_map(std::env::var_os)
+            .map(|root| PathBuf::from(root).join("Git/bin/bash.exe"))
+            .find(|path| is_valid_shell(path))
+            .ok_or_else(|| "Git Bash was not found. Install Git for Windows in its standard location, then restart the terminal.".to_string());
+    }
+    #[cfg(not(windows))]
+    Ok(std::env::var_os("SHELL")
         .map(PathBuf::from)
         .filter(|path| is_valid_shell(path))
-        .unwrap_or_else(|| PathBuf::from("/bin/bash"))
+        .unwrap_or_else(|| PathBuf::from("/bin/bash")))
 }
 
 fn is_valid_shell(path: &std::path::Path) -> bool {
@@ -101,6 +111,63 @@ fn is_valid_shell(path: &std::path::Path) -> bool {
     true
 }
 
+fn shell_command(profile: &str, root: &std::path::Path) -> Result<CommandBuilder, String> {
+    if profile == "default" {
+        let mut command = CommandBuilder::new(default_shell()?);
+        #[cfg(windows)]
+        {
+            command.args(["--login", "-i"]);
+            command.env("CHERE_INVOKING", "1");
+            command.env("MSYSTEM", "MINGW64");
+        }
+        command.cwd(shell_working_dir(root));
+        return Ok(command);
+    }
+    #[cfg(windows)]
+    {
+        if profile == "git-bash" {
+            return shell_command("default", root);
+        }
+        let system = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .ok_or("Windows system directory is unavailable")?
+            .join("System32");
+        let executable = match profile {
+            "powershell" => system.join("WindowsPowerShell/v1.0/powershell.exe"),
+            "cmd" => system.join("cmd.exe"),
+            "wsl" => system.join("wsl.exe"),
+            _ => return Err("Unknown terminal profile".into()),
+        };
+        if !is_valid_shell(&executable) {
+            return Err(format!("Terminal profile {profile} is not installed"));
+        }
+        let mut command = CommandBuilder::new(executable);
+        command.cwd(shell_working_dir(root));
+        if profile == "powershell" {
+            command.arg("-NoLogo");
+        }
+        if profile == "wsl" {
+            use std::os::windows::process::CommandExt;
+            let output = std::process::Command::new(system.join("wsl.exe"))
+                .args(["--list", "--quiet"])
+                .creation_flags(0x08000000)
+                .stdin(std::process::Stdio::null())
+                .output()
+                .map_err(|error| format!("Could not check WSL: {error}"))?;
+            if !output.status.success() || !output.stdout.iter().any(|byte| *byte > b' ') {
+                return Err("WSL needs an installed Linux distribution. Set up WSL in Windows, then start a new terminal.".into());
+            }
+            // WSL accepts an absolute Windows path and uses its default distribution.
+            command.arg("--cd");
+            command.arg(shell_working_dir(root));
+        }
+        return Ok(command);
+    }
+    #[cfg(not(windows))]
+    Err("This terminal profile is only supported on Windows".into())
+}
+
+#[cfg(test)]
 fn start_session<F>(
     state: &TerminalState,
     course_root: &str,
@@ -111,13 +178,26 @@ fn start_session<F>(
 where
     F: Fn(TerminalEvent) + Send + Sync + 'static,
 {
+    start_profile_session(state, course_root, cols, rows, "default", emit)
+}
+
+fn start_profile_session<F>(
+    state: &TerminalState,
+    course_root: &str,
+    cols: u16,
+    rows: u16,
+    profile: &str,
+    emit: F,
+) -> Result<String, String>
+where
+    F: Fn(TerminalEvent) + Send + Sync + 'static,
+{
     let root = canonical_course_root(course_root)?;
     let size = pty_size(cols, rows)?;
     let pair = native_pty_system()
         .openpty(size)
         .map_err(|error| format!("failed to create terminal: {error}"))?;
-    let mut command = CommandBuilder::new(default_shell());
-    command.cwd(&root);
+    let mut command = shell_command(profile, &root)?;
     command.env("TERM", "xterm-256color");
     let mut child = pair
         .slave
@@ -213,7 +293,50 @@ where
             session.reader = Some(handle);
         }
     }
+    #[cfg(windows)]
+    {
+        // ConPTY can keep its output pipe open after cmd exits until its master is closed.
+        let monitor_state = state.clone();
+        let monitor_id = id.clone();
+        if let Err(error) = thread::Builder::new()
+            .name(format!("{id}-exit"))
+            .spawn(move || loop {
+                let exited = match monitor_state.sessions.lock() {
+                    Ok(mut sessions) => match sessions.get_mut(&monitor_id) {
+                        Some(session) => session
+                            .child
+                            .try_wait()
+                            .map(|status| status.is_some())
+                            .unwrap_or(true),
+                        None => break,
+                    },
+                    Err(_) => break,
+                };
+                if exited {
+                    let _ = close_session(&monitor_state, &monitor_id);
+                    break;
+                }
+                thread::sleep(std::time::Duration::from_millis(100));
+            })
+        {
+            close_session(state, &id)?;
+            return Err(format!("failed to monitor terminal process: {error}"));
+        }
+    }
     Ok(id)
+}
+
+fn shell_working_dir(root: &std::path::Path) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(std::path::Component::Prefix(prefix)) = root.components().next() {
+        if let std::path::Prefix::VerbatimDisk(drive) = prefix.kind() {
+            // CMD mistakes canonical \\?\ drive paths for unsupported UNC directories.
+            let mut path = PathBuf::from(format!("{}:", char::from(drive)));
+            path.extend(root.components().skip(1));
+            return path;
+        }
+    }
+    root.to_path_buf()
 }
 
 fn write_session(state: &TerminalState, session_id: &str, data: &str) -> Result<(), String> {
@@ -298,11 +421,19 @@ pub fn terminal_start(
     course_root: String,
     cols: u16,
     rows: u16,
+    profile: Option<String>,
     output_channel: Channel<TerminalEvent>,
 ) -> Result<String, String> {
-    start_session(&state, &course_root, cols, rows, move |event| {
-        let _ = output_channel.send(event);
-    })
+    start_profile_session(
+        &state,
+        &course_root,
+        cols,
+        rows,
+        profile.as_deref().unwrap_or("default"),
+        move |event| {
+            let _ = output_channel.send(event);
+        },
+    )
 }
 
 #[tauri::command]
@@ -336,12 +467,20 @@ pub fn terminal_restart(
     course_root: String,
     cols: u16,
     rows: u16,
+    profile: Option<String>,
     output_channel: Channel<TerminalEvent>,
 ) -> Result<String, String> {
     close_session(&state, &session_id)?;
-    start_session(&state, &course_root, cols, rows, move |event| {
-        let _ = output_channel.send(event);
-    })
+    start_profile_session(
+        &state,
+        &course_root,
+        cols,
+        rows,
+        profile.as_deref().unwrap_or("default"),
+        move |event| {
+            let _ = output_channel.send(event);
+        },
+    )
 }
 
 #[cfg(test)]
@@ -353,6 +492,59 @@ mod tests {
     use std::time::Duration;
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    #[test]
+    fn rejects_unknown_profiles_without_starting_a_process() {
+        assert!(shell_command("not-a-shell", &std::env::temp_dir()).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_profiles_preserve_course_directory() {
+        for (profile, input) in [
+            (
+                "powershell",
+                "Write-Output ('__CWD__' + (Get-Location).Path + '__END__')\r",
+            ),
+            ("cmd", "echo __CWD__%CD%__END__\r"),
+        ] {
+            let course = temp_course();
+            let state = TerminalState::default();
+            let (tx, rx) = mpsc::channel();
+            let id = start_profile_session(
+                &state,
+                course.to_str().unwrap(),
+                160,
+                30,
+                profile,
+                move |event| {
+                    let _ = tx.send(event);
+                },
+            )
+            .unwrap();
+            initialize_test_terminal(&state, &id, &rx);
+            write_session(&state, &id, input).unwrap();
+            let expected = format!("__CWD__{}__END__", course.display());
+            let mut output = Vec::new();
+            for _ in 0..100 {
+                if let Ok(TerminalEvent::Output(bytes)) =
+                    rx.recv_timeout(Duration::from_millis(100))
+                {
+                    output.extend(bytes);
+                    if String::from_utf8_lossy(&output).contains(&expected) {
+                        break;
+                    }
+                }
+            }
+            close_session(&state, &id).unwrap();
+            fs::remove_dir_all(course).unwrap();
+            assert!(
+                String::from_utf8_lossy(&output).contains(&expected),
+                "{profile}: {}",
+                String::from_utf8_lossy(&output)
+            );
+        }
+    }
+
     fn temp_course() -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
             "learning-app-terminal-{}",
@@ -363,6 +555,27 @@ mod tests {
         ));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    fn initialize_test_terminal(
+        state: &TerminalState,
+        id: &str,
+        rx: &mpsc::Receiver<TerminalEvent>,
+    ) {
+        if cfg!(windows) {
+            // ConPTY asks the terminal for its cursor position before accepting shell input.
+            for _ in 0..50 {
+                if let Ok(TerminalEvent::Output(bytes)) =
+                    rx.recv_timeout(Duration::from_millis(100))
+                {
+                    if bytes.windows(4).any(|part| part == b"\x1b[6n") {
+                        write_session(state, id, "\x1b[1;1R").unwrap();
+                        return;
+                    }
+                }
+            }
+            panic!("Windows terminal did not request its initial cursor position");
+        }
     }
 
     #[test]
@@ -396,19 +609,41 @@ mod tests {
         })
         .unwrap();
 
+        initialize_test_terminal(&state, &session_id, &rx);
         resize_session(&state, &session_id, 100, 30).unwrap();
-        write_session(&state, &session_id, "pwd\r").unwrap();
+        write_session(
+            &state,
+            &session_id,
+            if cfg!(windows) {
+                "printf '__CWD__%s__END__\\n' \"$(pwd -W)\"\r"
+            } else {
+                "printf '__CWD__%s__END__\\n' \"$PWD\"\r"
+            },
+        )
+        .unwrap();
+        let expected = format!(
+            "__CWD__{}__END__",
+            canonical
+                .to_str()
+                .unwrap()
+                .trim_start_matches("\\\\?\\")
+                .replace('\\', "/")
+        );
 
         let mut output = Vec::new();
-        for _ in 0..20 {
+        for _ in 0..50 {
             if let Ok(TerminalEvent::Output(bytes)) = rx.recv_timeout(Duration::from_millis(100)) {
                 output.extend(bytes);
-                if String::from_utf8_lossy(&output).contains(canonical.to_str().unwrap()) {
+                if String::from_utf8_lossy(&output).contains(&expected) {
                     break;
                 }
             }
         }
-        assert!(String::from_utf8_lossy(&output).contains(canonical.to_str().unwrap()));
+        assert!(
+            String::from_utf8_lossy(&output).contains(&expected),
+            "{}",
+            String::from_utf8_lossy(&output)
+        );
         close_session(&state, &session_id).unwrap();
         close_session(&state, &session_id).unwrap();
         fs::remove_dir_all(course).unwrap();
@@ -432,9 +667,14 @@ mod tests {
     fn removes_session_after_child_exit() {
         let course = temp_course();
         let state = TerminalState::default();
-        let session_id = start_session(&state, course.to_str().unwrap(), 80, 24, |_| {}).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let session_id = start_session(&state, course.to_str().unwrap(), 80, 24, move |event| {
+            let _ = tx.send(event);
+        })
+        .unwrap();
+        initialize_test_terminal(&state, &session_id, &rx);
         write_session(&state, &session_id, "exit\r").unwrap();
-        for _ in 0..20 {
+        for _ in 0..100 {
             if state.session_count() == 0 {
                 break;
             }

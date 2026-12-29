@@ -14,7 +14,7 @@ fn preferred_dir(current: PathBuf, legacy: PathBuf) -> PathBuf {
         Ok(()) => current,
         Err(error) => {
             eprintln!(
-                "Limmud could not migrate {} to {}: {error}",
+                "Melha could not migrate {} to {}: {error}",
                 legacy.display(),
                 current.display()
             );
@@ -58,6 +58,7 @@ pub fn course_resources_file(course_root: &Path) -> PathBuf {
 
 pub fn app_config_file() -> PathBuf {
     let config_root = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
         .join(".config");
@@ -73,4 +74,12 @@ pub fn app_course_covers_dir() -> PathBuf {
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("course-covers")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn app_settings_do_not_depend_on_the_launch_directory() {
+        assert!(super::app_config_file().is_absolute());
+    }
 }

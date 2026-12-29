@@ -282,7 +282,7 @@ class SafCoursePlugin(private val activity: Activity) : Plugin(activity) {
         activity.runOnUiThread {
             val entered = runCatching {
                 val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(args.width, args.height))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) builder.setTitle("Limmud")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) builder.setTitle("Melha")
                 activity.enterPictureInPictureMode(builder.build())
             }.getOrDefault(false)
             invoke.resolve(JSObject().apply { put("status", if (entered) "entered" else "failed") })

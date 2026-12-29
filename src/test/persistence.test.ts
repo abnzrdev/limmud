@@ -3,6 +3,7 @@ import {
   createTodoItem,
   deserializeLessonStateRecord,
   deserializeGlobalConfigRecord,
+  localDateKey,
   recordStudySeconds,
   sanitizeWorkspaceLayout,
   serializeLessonStateRecord,
@@ -14,13 +15,25 @@ import {
 
 describe("withDefaultGlobalConfig", () => {
   it("restores only valid remembered course registry entries", () => {
-    expect(withDefaultGlobalConfig({
-      knownCourses: [
-        { root: "/synthetic/course-a", name: "Course A", lastOpenedAt: "2026-08-10T10:00:00.000Z", coverPath: null },
-        { root: "", name: "Broken", lastOpenedAt: "nope" },
-      ],
-    }).knownCourses).toEqual([
-      { root: "/synthetic/course-a", name: "Course A", lastOpenedAt: "2026-08-10T10:00:00.000Z", coverPath: null },
+    expect(
+      withDefaultGlobalConfig({
+        knownCourses: [
+          {
+            root: "/synthetic/course-a",
+            name: "Course A",
+            lastOpenedAt: "2026-08-10T10:00:00.000Z",
+            coverPath: null,
+          },
+          { root: "", name: "Broken", lastOpenedAt: "nope" },
+        ],
+      }).knownCourses,
+    ).toEqual([
+      {
+        root: "/synthetic/course-a",
+        name: "Course A",
+        lastOpenedAt: "2026-08-10T10:00:00.000Z",
+        coverPath: null,
+      },
     ]);
   });
 
@@ -32,15 +45,11 @@ describe("withDefaultGlobalConfig", () => {
   });
 
   it("preserves configured timer presets when provided", () => {
-    expect(withDefaultGlobalConfig({ timerPresets: [15, 30] }).timerPresets).toEqual(
-      [15, 30],
-    );
+    expect(withDefaultGlobalConfig({ timerPresets: [15, 30] }).timerPresets).toEqual([15, 30]);
   });
 
   it("falls back to defaults when config shape is invalid", () => {
-    expect(
-      withDefaultGlobalConfig({ theme: "neon", timerPresets: "bad" as never }),
-    ).toMatchObject({
+    expect(withDefaultGlobalConfig({ theme: "neon", timerPresets: "bad" as never })).toMatchObject({
       theme: "dark",
       timerPresets: [25, 50, 90],
     });
@@ -81,21 +90,20 @@ describe("todo helpers", () => {
     const first = createTodoItem("A");
     const second = createTodoItem("B");
 
-    expect(toggleTodoItem([first, second], second.id)).toEqual([
-      first,
-      { ...second, done: true },
-    ]);
+    expect(toggleTodoItem([first, second], second.id)).toEqual([first, { ...second, done: true }]);
   });
 });
 
 describe("lesson state record helpers", () => {
   it("round trips remembered courses through the global config record", () => {
-    const knownCourses = [{
-      root: "/synthetic/course-a",
-      name: "Course A",
-      lastOpenedAt: "2026-08-10T10:00:00.000Z",
-      coverPath: "/synthetic/app-data/covers/a.webp",
-    }];
+    const knownCourses = [
+      {
+        root: "/synthetic/course-a",
+        name: "Course A",
+        lastOpenedAt: "2026-08-10T10:00:00.000Z",
+        coverPath: "/synthetic/app-data/covers/a.webp",
+      },
+    ];
     const record = serializeGlobalConfigRecord({
       lastOpenedCourse: knownCourses[0].root,
       knownCourses,
@@ -132,11 +140,11 @@ describe("lesson state record helpers", () => {
       timerMode: "focus",
       timerPreset: "50",
       quickNote: "Remember amortized analysis",
-      videoProgress: "{\"week1/lesson.mp4\":42}",
-      completedLessons: "[\"week1/lesson.mp4\"]",
-      bookmarkedLessons: "[\"week1/lesson.mp4\"]",
+      videoProgress: '{"week1/lesson.mp4":42}',
+      completedLessons: '["week1/lesson.mp4"]',
+      bookmarkedLessons: '["week1/lesson.mp4"]',
       studyStats:
-        "{\"todaySeconds\":2100,\"totalSeconds\":30000,\"streakDays\":3,\"lastStudyDate\":\"2026-07-09\",\"todayBySource\":{\"videoSeconds\":1500,\"terminalSeconds\":600},\"totalBySource\":{\"videoSeconds\":24000,\"terminalSeconds\":6000}}",
+        '{"todaySeconds":2100,"totalSeconds":30000,"streakDays":3,"lastStudyDate":"2026-07-09","todayBySource":{"videoSeconds":1500,"terminalSeconds":600},"totalBySource":{"videoSeconds":24000,"terminalSeconds":6000}}',
     });
   });
 
@@ -147,11 +155,11 @@ describe("lesson state record helpers", () => {
         timerPreset: "90",
         todos: JSON.stringify([{ id: "a", label: "Task A", done: true }]),
         quickNote: "Use iterative solution",
-        videoProgress: "{\"week1/lesson.mp4\":73}",
-        completedLessons: "[\"week1/lesson.mp4\"]",
-        bookmarkedLessons: "[\"week2/lesson.mp4\"]",
+        videoProgress: '{"week1/lesson.mp4":73}',
+        completedLessons: '["week1/lesson.mp4"]',
+        bookmarkedLessons: '["week2/lesson.mp4"]',
         studyStats:
-          "{\"todaySeconds\":2100,\"totalSeconds\":30000,\"streakDays\":3,\"lastStudyDate\":\"2026-07-09\"}",
+          '{"todaySeconds":2100,"totalSeconds":30000,"streakDays":3,"lastStudyDate":"2026-07-09"}',
       }),
     ).toMatchObject({
       timerMode: "stopwatch",
@@ -185,6 +193,38 @@ describe("lesson state record helpers", () => {
       todayBySource: { videoSeconds: 135, terminalSeconds: 0 },
       totalBySource: { videoSeconds: 200, terminalSeconds: 0 },
     });
+  });
+
+  it("rolls the local calendar date at midnight without using elapsed hours", () => {
+    expect(localDateKey(new Date(2026, 11, 28, 23, 59, 59))).toBe("2026-12-28");
+    expect(localDateKey(new Date(2026, 11, 29, 0, 0, 0))).toBe("2026-12-29");
+    expect(localDateKey(new Date(2024, 1, 29, 0, 0, 0))).toBe("2024-02-29");
+    expect(localDateKey(new Date(2026, 2, 8, 1, 30, 0))).toBe("2026-03-08");
+    expect(localDateKey(new Date(2026, 2, 8, 3, 30, 0))).toBe("2026-03-08");
+  });
+
+  it("keeps calendar streaks across leap day and daylight-saving dates", () => {
+    const leap = recordStudySeconds(
+      recordStudySeconds(withDefaultLessonState({}).studyStats, 1, "2024-02-29"),
+      1,
+      "2024-03-01",
+    );
+    const dst = recordStudySeconds(
+      recordStudySeconds(withDefaultLessonState({}).studyStats, 1, "2026-03-08"),
+      1,
+      "2026-03-09",
+    );
+    const invalid = recordStudySeconds(withDefaultLessonState({}).studyStats, 5, "2026-02-31");
+    const skipped = recordStudySeconds(
+      recordStudySeconds(withDefaultLessonState({}).studyStats, 1, "2026-02-28"),
+      1,
+      "2026-03-02",
+    );
+
+    expect(leap.streakDays).toBe(2);
+    expect(dst.streakDays).toBe(2);
+    expect(invalid).toEqual(withDefaultLessonState({}).studyStats);
+    expect(skipped.streakDays).toBe(1);
   });
 
   it("starts a streak only after at least one watched second", () => {
@@ -249,6 +289,32 @@ describe("lesson state record helpers", () => {
 });
 
 describe("global config record helpers", () => {
+  it("round-trips the application study ledger and repairs a malformed goal", () => {
+    const record = serializeGlobalConfigRecord({
+      lastOpenedCourse: null,
+      theme: "dark",
+      timerPresets: [25],
+      windowBounds: null,
+      studyLedger: {
+        version: 1,
+        dailyGoalMinutes: 45,
+        days: {
+          "2026-12-29": { date: "2026-12-29", seconds: 12, byCourse: { "/tmp/course": 12 } },
+        },
+        recentActivity: [],
+        migratedCourseDays: [],
+        noteFingerprints: {},
+      },
+    });
+
+    expect(deserializeGlobalConfigRecord(record).studyLedger.dailyGoalMinutes).toBe(45);
+    expect(deserializeGlobalConfigRecord(record).studyLedger.days["2026-12-29"]?.seconds).toBe(12);
+    expect(
+      deserializeGlobalConfigRecord({ ...record, studyLedger: '{"dailyGoalMinutes":0}' })
+        .studyLedger.dailyGoalMinutes,
+    ).toBe(60);
+  });
+
   it("persists Dictionary width independently from Terminal layout", () => {
     const record = serializeGlobalConfigRecord({
       lastOpenedCourse: null,
@@ -256,15 +322,22 @@ describe("global config record helpers", () => {
       timerPresets: [25],
       windowBounds: null,
       workspaceLayout: {
-        courseSize: 14, rightSize: 28, verticalSplit: 55,
-        courseCollapsed: false, rightCollapsed: false, openTools: ["stats"],
+        courseSize: 14,
+        rightSize: 28,
+        verticalSplit: 55,
+        courseCollapsed: false,
+        rightCollapsed: false,
+        openTools: ["stats"],
       },
       dictionaryLayout: { width: 512 },
     });
 
     expect(record.dictionaryLayout).toBe('{"width":512}');
     expect(deserializeGlobalConfigRecord(record).dictionaryLayout).toEqual({ width: 512 });
-    expect(deserializeGlobalConfigRecord({ ...record, dictionaryLayout: '{"width":900}' }).dictionaryLayout).toEqual({ width: 420 });
+    expect(
+      deserializeGlobalConfigRecord({ ...record, dictionaryLayout: '{"width":900}' })
+        .dictionaryLayout,
+    ).toEqual({ width: 420 });
   });
 
   it("serializes last opened course and timer presets", () => {

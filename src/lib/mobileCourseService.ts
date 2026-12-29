@@ -203,71 +203,71 @@ export function createMobileCourseService(call: InvokeFn = invoke): MobileCourse
   return {
     async pickCourse() {
       try { return parseOutcome(await call("plugin:saf-course|pick_course")); }
-      catch (error) { return safeFailure("Limmud could not open the course folder picker.", error); }
+      catch (error) { return safeFailure("Melha could not open the course folder picker.", error); }
     },
     async restoreCourses() {
       try {
         const value = await call("plugin:saf-course|restore_courses");
         if (!Array.isArray(value)) throw new Error("unsafe");
         return value.map(parseCourse);
-      } catch (error) { return safeFailure("Limmud could not restore course access.", error); }
+      } catch (error) { return safeFailure("Melha could not restore course access.", error); }
     },
     async scanCourse(courseId) {
       try { return parseCourse(await call("plugin:saf-course|scan_course", { courseId })); }
-      catch (error) { return safeFailure("Limmud could not refresh this course.", error); }
+      catch (error) { return safeFailure("Melha could not refresh this course.", error); }
     },
     async relinkCourse(courseId) {
       try { return parseOutcome(await call("plugin:saf-course|relink_course", { courseId })); }
-      catch (error) { return safeFailure("Limmud could not relink this course.", error); }
+      catch (error) { return safeFailure("Melha could not relink this course.", error); }
     },
     async upgradeCourseAccess(courseId) {
       try { return parseOutcome(await call("plugin:saf-course|upgrade_course_access", { courseId })); }
-      catch (error) { return safeFailure("Limmud could not enable course editing.", error); }
+      catch (error) { return safeFailure("Melha could not enable course editing.", error); }
     },
     async prepareMedia(courseId, entryId) {
       try { return parsePreparedMedia(await call("plugin:saf-course|prepare_media", { courseId, entryId })); }
-      catch (error) { return safeFailure("Limmud could not prepare this lesson for playback.", error); }
+      catch (error) { return safeFailure("Melha could not prepare this lesson for playback.", error); }
     },
     async releaseMedia(sourceId) {
       try { await call("plugin:saf-course|release_media", { sourceId }); }
-      catch (error) { return safeFailure("Limmud could not release the previous lesson.", error); }
+      catch (error) { return safeFailure("Melha could not release the previous lesson.", error); }
     },
     async readSubtitle(courseId, entryId, generation) {
       try { return parseSubtitle(await call("plugin:saf-course|read_subtitle", { courseId, entryId, generation })); }
-      catch (error) { return safeFailure("Limmud could not load subtitles for this lesson.", error); }
+      catch (error) { return safeFailure("Melha could not load subtitles for this lesson.", error); }
     },
     async loadLessonNote(courseId, entryId) {
       try { return parseNote(await call("plugin:saf-course|load_lesson_note", { courseId, entryId })); }
-      catch (error) { return safeFailure("Limmud could not load this lesson note.", error); }
+      catch (error) { return safeFailure("Melha could not load this lesson note.", error); }
     },
     async saveLessonNote(courseId, entryId, contents, expectedChecksum) {
       try { return parseSave(await call("plugin:saf-course|save_lesson_note", { courseId, entryId, contents, expectedChecksum })); }
-      catch (error) { return safeFailure("Limmud could not save this lesson note. Your draft is preserved.", error); }
+      catch (error) { return safeFailure("Melha could not save this lesson note. Your draft is preserved.", error); }
     },
     async saveLessonDraft(courseId, entryId, contents, expectedChecksum) {
       try { await call("plugin:saf-course|save_lesson_draft", { courseId, entryId, contents, expectedChecksum }); }
-      catch (error) { return safeFailure("Limmud could not protect this draft.", error); }
+      catch (error) { return safeFailure("Melha could not protect this draft.", error); }
     },
     async loadCourseState(courseId) {
       try { return parseCourseState(await call("plugin:saf-course|load_course_state", { courseId })); }
-      catch (error) { return safeFailure("Limmud could not load course study state.", error); }
+      catch (error) { return safeFailure("Melha could not load course study state.", error); }
     },
     async loadCourseStateSources(courseId) {
       try {
         const result = safeRecord(await call("plugin:saf-course|load_course_state_sources", { courseId }));
         return { portable: parseCourseState(result.portable), local: result.local === null ? null : parseCourseState(result.local) };
-      } catch (error) { return safeFailure("Limmud could not compare local and portable course state.", error); }
+      } catch (error) { return safeFailure("Melha could not compare local and portable course state.", error); }
     },
     async clearLocalCourseState(courseId) {
       try { await call("plugin:saf-course|clear_local_course_state", { courseId }); }
-      catch (error) { return safeFailure("Limmud could not finish enabling portable course saving.", error); }
+      catch (error) { return safeFailure("Melha could not finish enabling portable course saving.", error); }
     },
     async saveCourseStateFile(courseId, file, contents, expectedRevision) {
       try {
         return parseCourseStateSave(await call("plugin:saf-course|save_course_state_file", {
           courseId, file, contentsJson: JSON.stringify(contents), expectedRevision,
         }));
-      } catch (error) { return safeFailure("Limmud could not save course study state. Changes remain on this device.", error); }
+      } catch (error) { return safeFailure("Melha could not save course study state. Changes remain on this device.", error); }
     },
     async enterPictureInPicture() {
       try {

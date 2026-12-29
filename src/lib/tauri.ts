@@ -181,7 +181,7 @@ export async function chooseResourcePaths(): Promise<string[]> {
 }
 
 export async function chooseDictionaryPack(): Promise<string | null> {
-  const selected = await open({ directory: false, multiple: false, title: "Import Dictionary Pack", filters: [{ name: "Limmud dictionary", extensions: ["sqlite"] }] });
+  const selected = await open({ directory: false, multiple: false, title: "Import Dictionary Pack", filters: [{ name: "Melha dictionary", extensions: ["sqlite"] }] });
   return typeof selected === "string" ? selected : null;
 }
 export const dictionaryStatus = () => invoke<DictionaryStatus>("dictionary_status");
@@ -257,12 +257,14 @@ export function terminalStart(
   cols: number,
   rows: number,
   onEvent: (event: TerminalEvent) => void,
+  profile = "default",
 ): Promise<string> {
   return invoke<string>("terminal_start", {
     courseRoot,
     cols,
     rows,
     outputChannel: terminalChannel(onEvent),
+    profile,
   });
 }
 
@@ -288,6 +290,7 @@ export function terminalRestart(
   cols: number,
   rows: number,
   onEvent: (event: TerminalEvent) => void,
+  profile = "default",
 ): Promise<string> {
   return invoke<string>("terminal_restart", {
     sessionId,
@@ -295,6 +298,7 @@ export function terminalRestart(
     cols,
     rows,
     outputChannel: terminalChannel(onEvent),
+    profile,
   });
 }
 

@@ -15,6 +15,7 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+src/assets/fonts/local/
 
 # Wrangler / Cloudflare
 .wrangler/
@@ -30,3 +31,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local verification artifacts
+.cursor/skills/verify-melha/artifacts/
+.cursor/skills/verify-formal-study/artifacts/
+.cursor/skills/verify-formal-study/specs/states/
+.cursor/skills/verify-formal-study/specs/*_TTrace_*

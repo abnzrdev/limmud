@@ -35,7 +35,7 @@ pub fn run() {
             mobile_dictionary::mobile_dictionary_get_entry,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Limmud mobile");
+        .expect("error while running Melha mobile");
 
     #[cfg(not(mobile))]
     run_desktop();
@@ -46,7 +46,7 @@ fn run_desktop() {
     let terminal_state = terminal::TerminalState::default();
     let cleanup_state = terminal_state.clone();
     tauri::Builder::default()
-        // Limmud debug DevTools
+        // Melha debug DevTools
         .setup(|app| {
             #[cfg(debug_assertions)]
             {
@@ -66,6 +66,7 @@ fn run_desktop() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            commands::assistant::assistant_chat,
             commands::attachments::import_attachment,
             commands::attachments::import_lesson_resources,
             commands::attachments::open_resource,

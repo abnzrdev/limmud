@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for considering a contribution to Limmud.
+Thanks for considering a contribution to Melha.
 
 ## Before opening a change
 
@@ -14,9 +14,9 @@ Thanks for considering a contribution to Limmud.
 Install the prerequisites and dependencies described in [`README.md`](README.md), then run:
 
 ```bash
-npm run build
-npm test
+npm run quality
 cargo test --manifest-path src-tauri/Cargo.toml
+node .cursor/skills/verify-formal-study/scripts/check-study.mjs
 git diff --check
 ```
 

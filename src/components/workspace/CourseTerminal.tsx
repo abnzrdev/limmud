@@ -1,6 +1,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { safeTerminalDimensions } from "../../lib/terminalDimensions";
 import { installTerminalClipboard } from "../../lib/terminalClipboard";
 import {
   Columns2,
@@ -13,13 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   terminalClose,
   terminalResize,
@@ -41,10 +36,12 @@ interface CourseTerminalProps {
 interface TerminalPaneState {
   id: string;
   label: string;
+  profile?: string;
 }
 
 interface TerminalPaneProps {
   label: string;
+  profile: string;
   courseRoot: string | null;
   visible: boolean;
   active: boolean;
@@ -58,30 +55,16 @@ type TerminalLayout = "columns" | "rows";
 type TerminalLifecycle = "idle" | "starting" | "running" | "failed" | "exited";
 
 const MAX_TERMINALS = 4;
+const terminalProfiles = [
+  ["default", "Default shell"],
+  ["git-bash", "Git Bash"],
+  ["powershell", "PowerShell"],
+  ["cmd", "Command Prompt"],
+  ["wsl", "WSL (requires a Linux distribution)"],
+] as const;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-const MAX_TERMINAL_DIMENSION = 65_535;
-
-export function safeTerminalDimensions(
-  terminal: Terminal | null,
-  fitAddon: FitAddon | null,
-): { cols: number; rows: number; fallbackUsed: boolean; fitError: string | null } {
-  let fitError: string | null = null;
-  try {
-    fitAddon?.fit();
-  } catch (error) {
-    fitError = errorMessage(error);
-  }
-  const valid = (value: number, fallback: number) =>
-    Number.isFinite(value) && Number.isInteger(value) && value > 0 && value <= MAX_TERMINAL_DIMENSION
-      ? value
-      : fallback;
-  const cols = fitError ? 80 : valid(terminal?.cols ?? 0, 80);
-  const rows = fitError ? 24 : valid(terminal?.rows ?? 0, 24);
-  return { cols, rows, fallbackUsed: Boolean(fitError) || cols !== terminal?.cols || rows !== terminal?.rows, fitError };
 }
 
 export function CourseTerminal({
@@ -92,8 +75,12 @@ export function CourseTerminal({
   onUserActivity,
   onActivityStopped,
 }: CourseTerminalProps) {
+  const [defaultProfile, setDefaultProfile] = useState(() => {
+    const saved = localStorage.getItem("study-terminal-profile");
+    return terminalProfiles.some(([id]) => id === saved) ? saved! : "default";
+  });
   const [panes, setPanes] = useState<TerminalPaneState[]>([
-    { id: "terminal-pane-1", label: "Terminal 1" },
+    { id: "terminal-pane-1", label: "Terminal 1", profile: defaultProfile },
   ]);
   const [activePaneId, setActivePaneId] = useState("terminal-pane-1");
   const [layout, setLayout] = useState<TerminalLayout>("columns");
@@ -107,18 +94,17 @@ export function CourseTerminal({
       const pane = {
         id: `terminal-pane-${number}`,
         label: `Terminal ${number}`,
+        profile: defaultProfile,
       };
 
-      setPanes((current) =>
-        current.length >= MAX_TERMINALS ? current : [...current, pane],
-      );
+      setPanes((current) => (current.length >= MAX_TERMINALS ? current : [...current, pane]));
       setActivePaneId(pane.id);
 
       if (requestedLayout) {
         setLayout(requestedLayout);
       }
     },
-    [panes.length],
+    [panes.length, defaultProfile],
   );
 
   const closeTerminal = useCallback(
@@ -130,6 +116,7 @@ export function CourseTerminal({
         const replacement = {
           id: `terminal-pane-${nextPaneNumberRef.current++}`,
           label: "Terminal 1",
+          profile: defaultProfile,
         };
         setPanes([replacement]);
         setActivePaneId(replacement.id);
@@ -144,7 +131,7 @@ export function CourseTerminal({
         setActivePaneId(nextActive.id);
       }
     },
-    [activePaneId, panes],
+    [activePaneId, panes, defaultProfile],
   );
 
   const splitTerminal = useCallback(
@@ -162,6 +149,13 @@ export function CourseTerminal({
     if (!visible) return;
 
     const handleShortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        (event.target instanceof HTMLElement && event.target.closest('[role="dialog"]'))
+      )
+        return;
       if (!event.ctrlKey || !event.shiftKey) return;
 
       const key = event.key.toLowerCase();
@@ -186,13 +180,7 @@ export function CourseTerminal({
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [
-    activePaneId,
-    addTerminal,
-    closeTerminal,
-    splitTerminal,
-    visible,
-  ]);
+  }, [activePaneId, addTerminal, closeTerminal, splitTerminal, visible]);
 
   const gridStyle = {
     "--terminal-pane-count": panes.length,
@@ -214,6 +202,23 @@ export function CourseTerminal({
         </div>
 
         <div className="terminal-workspace-actions">
+          <label>
+            <select
+              aria-label="Default terminal profile"
+              value={defaultProfile}
+              onChange={(event) => {
+                const profile = event.target.value;
+                setDefaultProfile(profile);
+                localStorage.setItem("study-terminal-profile", profile);
+              }}
+            >
+              {terminalProfiles.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             className="icon-button"
             type="button"
@@ -252,11 +257,7 @@ export function CourseTerminal({
             title={maximized ? "Restore Terminal" : "Maximize Terminal"}
             onClick={onToggleMaximized}
           >
-            {maximized ? (
-              <Minimize2 aria-hidden="true" />
-            ) : (
-              <Maximize2 aria-hidden="true" />
-            )}
+            {maximized ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
           </button>
         </div>
       </header>
@@ -270,6 +271,7 @@ export function CourseTerminal({
           <TerminalPane
             key={pane.id}
             label={pane.label}
+            profile={pane.profile ?? defaultProfile}
             courseRoot={courseRoot}
             visible={visible}
             active={activePaneId === pane.id}
@@ -286,6 +288,7 @@ export function CourseTerminal({
 
 function TerminalPane({
   label,
+  profile,
   courseRoot,
   visible,
   active,
@@ -298,6 +301,9 @@ function TerminalPane({
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const sessionRef = useRef<string | null>(null);
+  const pendingInputRef = useRef("");
+  const activityRef = useRef(onUserActivity);
+  activityRef.current = onUserActivity;
   const closePromiseRef = useRef<Promise<void>>(Promise.resolve());
   const generationRef = useRef(0);
   const fitGenerationRef = useRef(0);
@@ -308,9 +314,7 @@ function TerminalPane({
   const mountedRef = useRef(true);
 
   const [status, setStatus] = useState(
-    courseRoot
-      ? "Terminal ready"
-      : "Open a course before starting the terminal",
+    courseRoot ? "Terminal ready" : "Open a course before starting the terminal",
   );
   const [lifecycle, setLifecycle] = useState<TerminalLifecycle>("idle");
 
@@ -324,7 +328,8 @@ function TerminalPane({
       }
 
       if (event.event === "error") {
-        if (import.meta.env.DEV) console.error("terminal_event_error", { pane: label, courseRoot, error: event.data });
+        if (import.meta.env.DEV)
+          console.error("terminal_event_error", { pane: label, courseRoot, error: event.data });
         setStatus(`Terminal error: ${event.data}`);
         return;
       }
@@ -334,11 +339,7 @@ function TerminalPane({
       shouldRunRef.current = false;
       setLifecycle("exited");
       onActivityStopped?.();
-      setStatus(
-        event.data === null
-          ? "Terminal exited"
-          : `Terminal exited (${event.data})`,
-      );
+      setStatus(event.data === null ? "Terminal exited" : `Terminal exited (${event.data})`);
     },
     [courseRoot, label, onActivityStopped],
   );
@@ -354,11 +355,7 @@ function TerminalPane({
     }
 
     if (sessionRef.current) {
-      void terminalResize(
-        sessionRef.current,
-        dimensions.cols,
-        dimensions.rows,
-      ).catch((error) => {
+      void terminalResize(sessionRef.current, dimensions.cols, dimensions.rows).catch((error) => {
         if (mountedRef.current) {
           setStatus(`Terminal resize failed: ${errorMessage(error)}`);
         }
@@ -382,65 +379,100 @@ function TerminalPane({
     }, 60);
   }, [fit]);
 
-  const close = useCallback(async (userInitiated = false) => {
-    onActivityStopped?.();
-    if (userInitiated) {
-      shouldRunRef.current = false;
-    }
+  const close = useCallback(
+    async (userInitiated = false) => {
+      onActivityStopped?.();
+      if (userInitiated) {
+        shouldRunRef.current = false;
+      }
 
-    generationRef.current += 1;
-    const sessionId = sessionRef.current;
-    sessionRef.current = null;
+      generationRef.current += 1;
+      const sessionId = sessionRef.current;
+      sessionRef.current = null;
 
-    if (!sessionId) {
-      return closePromiseRef.current;
-    }
+      if (!sessionId) {
+        return closePromiseRef.current;
+      }
 
-    const pending = closePromiseRef.current
-      .catch(() => {})
-      .then(() => terminalClose(sessionId))
-      .catch((error) => {
-        if (!sessionRef.current) {
-          sessionRef.current = sessionId;
-        }
-        throw error;
-      });
+      const pending = closePromiseRef.current
+        .catch(() => {})
+        .then(() => terminalClose(sessionId))
+        .catch((error) => {
+          if (!sessionRef.current) {
+            sessionRef.current = sessionId;
+          }
+          throw error;
+        });
 
-    closePromiseRef.current = pending;
-    return pending;
-  }, [onActivityStopped]);
+      closePromiseRef.current = pending;
+      return pending;
+    },
+    [onActivityStopped],
+  );
 
   const start = useCallback(() => {
-    if (startPromiseRef.current || sessionRef.current) return startPromiseRef.current ?? Promise.resolve();
+    if (startPromiseRef.current || sessionRef.current)
+      return startPromiseRef.current ?? Promise.resolve();
     if (!courseRoot) {
       setStatus("Open a course before starting the terminal");
       return Promise.resolve();
     }
     const pending = (async () => {
       shouldRunRef.current = true;
+      pendingInputRef.current = "";
       setLifecycle("starting");
       const terminal = terminalRef.current;
       const generation = generationRef.current + 1;
       generationRef.current = generation;
       const dimensions = safeTerminalDimensions(terminal, fitRef.current);
-      setStatus(dimensions.fitError ? `Terminal fit failed: ${dimensions.fitError}. Starting with safe dimensions...` : "Starting terminal...");
-      if (import.meta.env.DEV) console.info("terminal_start_attempt", { pane: label, courseRoot, cols: dimensions.cols, rows: dimensions.rows, fallbackUsed: dimensions.fallbackUsed });
+      setStatus(
+        dimensions.fitError
+          ? `Terminal fit failed: ${dimensions.fitError}. Starting with safe dimensions...`
+          : "Starting terminal...",
+      );
+      if (import.meta.env.DEV)
+        console.info("terminal_start_attempt", {
+          pane: label,
+          courseRoot,
+          cols: dimensions.cols,
+          rows: dimensions.rows,
+          fallbackUsed: dimensions.fallbackUsed,
+        });
       try {
-        const sessionId = await terminalStart(courseRoot, dimensions.cols, dimensions.rows, (event) => receive(generation, event));
+        const sessionId = await terminalStart(
+          courseRoot,
+          dimensions.cols,
+          dimensions.rows,
+          (event) => receive(generation, event),
+          profile,
+        );
         if (generation !== generationRef.current) {
           await terminalClose(sessionId);
           return;
         }
         sessionRef.current = sessionId;
+        // ConPTY can request its cursor position before invoke returns the session id.
+        const pendingInput = pendingInputRef.current;
+        pendingInputRef.current = "";
+        if (pendingInput) await terminalWrite(sessionId, pendingInput);
         setLifecycle("running");
         setStatus("Local shell — commands can change course files");
         terminal?.focus();
         scheduleFit();
       } catch (error) {
+        const failedSession = sessionRef.current;
+        sessionRef.current = null;
+        if (failedSession) void terminalClose(failedSession).catch(() => {});
         shouldRunRef.current = false;
         setLifecycle("failed");
-        if (import.meta.env.DEV) console.error("terminal_start_rejected", { pane: label, courseRoot, error: errorMessage(error) });
-        if (generation === generationRef.current) setStatus(`Terminal failed to start: ${errorMessage(error)}`);
+        if (import.meta.env.DEV)
+          console.error("terminal_start_rejected", {
+            pane: label,
+            courseRoot,
+            error: errorMessage(error),
+          });
+        if (generation === generationRef.current)
+          setStatus(`Terminal failed to start: ${errorMessage(error)}`);
       }
     })();
     startPromiseRef.current = pending;
@@ -448,7 +480,7 @@ function TerminalPane({
       if (startPromiseRef.current === pending) startPromiseRef.current = null;
     });
     return pending;
-  }, [courseRoot, label, receive, scheduleFit]);
+  }, [courseRoot, label, profile, receive, scheduleFit]);
 
   const restart = useCallback(async () => {
     onActivityStopped?.();
@@ -463,6 +495,9 @@ function TerminalPane({
     const dimensions = safeTerminalDimensions(terminal, fitRef.current);
     const generation = generationRef.current + 1;
     generationRef.current = generation;
+    sessionRef.current = null;
+    pendingInputRef.current = "";
+    terminal?.reset();
     setStatus("Restarting terminal...");
 
     try {
@@ -472,6 +507,7 @@ function TerminalPane({
         dimensions.cols,
         dimensions.rows,
         (event) => receive(generation, event),
+        profile,
       );
 
       if (generation !== generationRef.current) {
@@ -480,8 +516,10 @@ function TerminalPane({
       }
 
       sessionRef.current = nextId;
+      const pendingInput = pendingInputRef.current;
+      pendingInputRef.current = "";
+      if (pendingInput) await terminalWrite(nextId, pendingInput);
       setLifecycle("running");
-      terminal?.reset();
       terminal?.focus();
       setStatus("Local shell — commands can change course files");
       scheduleFit();
@@ -489,7 +527,7 @@ function TerminalPane({
       setLifecycle("failed");
       setStatus(`Terminal restart failed: ${errorMessage(error)}`);
     }
-  }, [courseRoot, onActivityStopped, receive, scheduleFit, start]);
+  }, [courseRoot, onActivityStopped, profile, receive, scheduleFit, start]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -497,78 +535,42 @@ function TerminalPane({
 
     const readTheme = () => {
       const style = getComputedStyle(document.documentElement);
-      const color = (name: string, fallback: string) =>
-        style.getPropertyValue(name).trim() || fallback;
+      const color = (name: string) => style.getPropertyValue(name).trim() || undefined;
 
       return {
-        background: color("--terminal-bg", "#020304"),
-        foreground: color("--terminal-foreground", "#CC9E61"),
-        cursor: color("--terminal-cursor", "#CC9E61"),
-        cursorAccent: color(
-          "--terminal-cursor-accent",
-          "#020304",
-        ),
-        selectionBackground: color(
-          "--terminal-selection",
-          "#493925",
-        ),
+        background: color("--terminal-bg"),
+        foreground: color("--terminal-foreground"),
+        cursor: color("--terminal-cursor"),
+        cursorAccent: color("--terminal-cursor-accent"),
+        selectionBackground: color("--terminal-selection"),
 
-        black: color("--terminal-black", "#020304"),
-        red: color(
-          "--terminal-red",
-          "#7E4B2F",
-        ),
-        green: color("--terminal-green", "#938172"),
-        yellow: color("--terminal-yellow", "#CC9E61"),
-        blue: color("--terminal-blue", "#626266"),
-        magenta: color(
-          "--terminal-magenta",
-          "#704B3E",
-        ),
-        cyan: color(
-          "--terminal-cyan",
-          "#AD8E6A",
-        ),
-        white: color("--terminal-white", "#CC9E61"),
+        black: color("--terminal-black"),
+        red: color("--terminal-red"),
+        green: color("--terminal-green"),
+        yellow: color("--terminal-yellow"),
+        blue: color("--terminal-blue"),
+        magenta: color("--terminal-magenta"),
+        cyan: color("--terminal-cyan"),
+        white: color("--terminal-white"),
 
-        brightBlack: color("--terminal-bright-black", "#626266"),
-        brightRed: color(
-          "--terminal-bright-red",
-          "#9A6941",
-        ),
-        brightGreen: color(
-          "--terminal-bright-green",
-          "#AB8D6B",
-        ),
-        brightYellow: color(
-          "--terminal-bright-yellow",
-          "#D4AD79",
-        ),
-        brightBlue: color(
-          "--terminal-bright-blue",
-          "#847564",
-        ),
-        brightMagenta: color(
-          "--terminal-bright-magenta",
-          "#8E5C39",
-        ),
-        brightCyan: color(
-          "--terminal-bright-cyan",
-          "#BA9566",
-        ),
-        brightWhite: color(
-          "--terminal-bright-white",
-          "#D7B384",
-        ),
+        brightBlack: color("--terminal-bright-black"),
+        brightRed: color("--terminal-bright-red"),
+        brightGreen: color("--terminal-bright-green"),
+        brightYellow: color("--terminal-bright-yellow"),
+        brightBlue: color("--terminal-bright-blue"),
+        brightMagenta: color("--terminal-bright-magenta"),
+        brightCyan: color("--terminal-bright-cyan"),
+        brightWhite: color("--terminal-bright-white"),
       };
     };
 
+    const textStyle = getComputedStyle(container);
+    const fontSize = Number.parseFloat(textStyle.fontSize);
     const terminal = new Terminal({
       convertEol: true,
       cursorBlink: true,
-      fontFamily:
-        "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-      fontSize: 13,
+      ...(textStyle.fontFamily ? { fontFamily: textStyle.fontFamily } : {}),
+      ...(Number.isFinite(fontSize) && fontSize > 0 ? { fontSize } : {}),
       scrollback: 5_000,
       theme: readTheme(),
     });
@@ -594,9 +596,12 @@ function TerminalPane({
     });
 
     const input = terminal.onData((data) => {
-      if (!sessionRef.current) return;
+      if (!sessionRef.current) {
+        if (shouldRunRef.current) pendingInputRef.current += data;
+        return;
+      }
 
-      onUserActivity?.();
+      activityRef.current?.();
       void terminalWrite(sessionRef.current, data).catch((error) => {
         if (mountedRef.current) {
           setStatus(`Terminal write failed: ${errorMessage(error)}`);
@@ -613,7 +618,7 @@ function TerminalPane({
 
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-palette", "style"],
     });
 
     return () => {
@@ -625,7 +630,7 @@ function TerminalPane({
       terminalRef.current = null;
       fitRef.current = null;
     };
-  }, [onUserActivity, scheduleFit]);
+  }, [scheduleFit]);
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -645,23 +650,25 @@ function TerminalPane({
     terminalRef.current?.focus();
   }, [active, scheduleFit, visible]);
 
+  const closeRef = useRef(close);
+  const startRef = useRef(start);
+  closeRef.current = close;
+  startRef.current = start;
+
   useEffect(() => {
     if (!shouldRunRef.current) {
       setLifecycle("idle");
-      setStatus(
-        courseRoot
-          ? "Terminal ready"
-          : "Open a course before starting the terminal",
-      );
+      setStatus(courseRoot ? "Terminal ready" : "Open a course before starting the terminal");
       return;
     }
 
     let cancelled = false;
 
-    void close()
+    void closeRef
+      .current()
       .then(() => {
         if (!cancelled) {
-          void start();
+          void startRef.current();
         }
       })
       .catch((error) => {
@@ -690,15 +697,12 @@ function TerminalPane({
     };
   }, [close]);
 
-  const canStart =
-    Boolean(courseRoot) &&
-    !sessionRef.current;
+  const canStart = Boolean(courseRoot) && !sessionRef.current;
 
   return (
     <section
-      className={`terminal-instance${
-        active ? " terminal-instance--active" : ""
-      }`}
+      className={`terminal-instance${active ? " terminal-instance--active" : ""}`}
+      data-state={lifecycle}
       aria-label={label}
       onMouseDown={onActivate}
     >
@@ -713,7 +717,7 @@ function TerminalPane({
             terminalRef.current?.focus();
           }}
         >
-          {label}
+          {label} · {terminalProfiles.find(([id]) => id === profile)?.[1] ?? profile}
         </button>
 
         <div className="terminal-pane-actions">

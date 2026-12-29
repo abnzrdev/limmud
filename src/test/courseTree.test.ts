@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { findFirstVideo, findNextVideo, listLessonEntriesForSelection } from "../lib/courseTree";
+import { findFirstVideo, findNextVideo, listLessonEntriesForSelection, relatedLessonMaterials } from "../lib/courseTree";
 import type { CourseEntry } from "../types/course";
+
+describe("relatedLessonMaterials", () => {
+  const material = (path: string, kind: CourseEntry["kind"] = "note"): CourseEntry => ({
+    id: path, name: path.split("/").at(-1)!, relativePath: path, absolutePath: `/course/${path}`, kind,
+  });
+
+  it("matches canonical notes, normalized basenames and bounded lesson numbers in the same directory", () => {
+    const paths = ["Week/01 - Intro.notes.md", "Week/01 - Intro.txt", "Week/01 exercises.md", "Week/1 handout.txt", "Week/11 handout.txt", "Week/notes.md", "Other/01 exercises.md", "Week/01 slides.pdf"];
+    const entries = paths.map((path) => material(path, path.endsWith(".md") ? "note" : "other"));
+    expect(relatedLessonMaterials("Week\\01 - Intro.mp4", entries).map((entry) => entry.relativePath)).toEqual(paths.slice(0, 4));
+  });
+
+  it("matches unnumbered titles without shared materials or subtitles", () => {
+    const entries = [material("INTRO.notes.md"), material("intro.txt", "other"), material("intro.py", "other"), material("intro.srt", "subtitle"), material("notes.md"), material("intro extra.md")];
+    expect(relatedLessonMaterials("Intro.mp4", entries).map((entry) => entry.relativePath)).toEqual(["INTRO.notes.md", "intro.txt", "intro.py"]);
+  });
+});
 
 describe("findFirstVideo", () => {
   it("returns the first nested video entry", () => {

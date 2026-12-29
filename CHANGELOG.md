@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Planned
+## [1.0.0]
 
-- Platform-specific packaged releases and installation documentation
+- First stable Windows release with Learning Spark branding.
+- Home dashboard with study history, an annual heatmap and daily goals.
+- Flexible study docks, local search, notes, bookmarks and configurable appearance.
+- Offline dictionary lookup and Windows installer packages.
 
 ## [0.1.0] - 2026-07-26
 

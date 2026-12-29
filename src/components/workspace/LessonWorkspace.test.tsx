@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { LessonWorkspace } from "./LessonWorkspace";
 import type { CourseEntry } from "../../types/course";
+
+afterEach(cleanup);
+vi.mock("react-resizable-panels", () => ({
+  Group: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Panel: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Separator: () => <div role="separator" />,
+  usePanelRef: () => ({ current: null }),
+}));
 
 vi.mock("@codemirror/lang-markdown", () => ({
   markdown: () => [],
@@ -58,9 +66,7 @@ it("renders selected lesson details and related note tabs", () => {
     />,
   );
 
-  expect(
-    screen.getByRole("heading", { name: "lesson.mp4" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "lesson.mp4" })).toBeInTheDocument();
   const breadcrumb = container.querySelector(".workspace-breadcrumb");
   expect(breadcrumb).toHaveTextContent("Week 1");
   expect(breadcrumb).toHaveAttribute("title", "Week 1/lesson.mp4");
@@ -99,7 +105,9 @@ it("shows placeholder text when notes are empty", () => {
     />,
   );
 
-  expect(screen.getByText("Write notes for this lesson...")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Notes" })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+  expect(screen.getByText("Write notes for this lesson...")).toBeVisible();
 });
 
 it("shows no supported videos when a course is loaded without a selected lesson", () => {
