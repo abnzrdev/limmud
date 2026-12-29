@@ -4,7 +4,7 @@
 
 Melha is an offline-first study workspace for downloaded courses. Watch lessons, write Markdown notes, and track study time in one app.
 
-[Download the latest Windows release](https://github.com/abnzrdev/limmud/releases/latest) · [Product website](https://abnzrdev.github.io/limmud/)
+[Download the latest Windows release](https://github.com/abnzrdev/limmud/releases/latest) Â· [Product website](https://abnzrdev.github.io/limmud/)
 
 ## Screenshots
 
@@ -12,9 +12,11 @@ Melha is an offline-first study workspace for downloaded courses. Watch lessons,
 | --- | --- |
 | ![Home dashboard with an annual study heatmap and daily goal](docs/screenshots/home-light.png) | ![Home dashboard with the dark palette](docs/screenshots/home-dark.png) |
 
-| Learning workspace and flexible docks | Markdown notes |
+| Learning workspace | Markdown notes |
 | --- | --- |
 | ![Course outline, video and study tools](docs/screenshots/course-lesson-view.png) | ![Notes beside a lesson](docs/screenshots/notes-todos.png) |
+
+![Markdown notes docked below the video](docs/screenshots/flexible-docks.png)
 
 ## Features
 
@@ -44,4 +46,4 @@ node .cursor/skills/verify-formal-study/scripts/check-study.mjs
 
 Melha runs without an account or hosted backend. Course files, notes and progress stay on the device. Course state lives under `.learningappoffline/` and Windows app preferences under `%USERPROFILE%\.config\Limmud\`. Optional assistant chat connects to a configured local Ollama service.
 
-Melha is MIT licensed. Bundled fonts and third-party assets carry their own license terms. [MIT License](LICENSE) · [Contribution guide](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+Melha is MIT licensed. Bundled fonts and third-party assets carry their own license terms. [MIT License](LICENSE) Â· [Contribution guide](CONTRIBUTING.md) Â· [Security policy](SECURITY.md) Â· [Changelog](CHANGELOG.md) Â· [Roadmap](ROADMAP.md)
