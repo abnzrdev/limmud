@@ -12,6 +12,13 @@
   createStudyActivityTracker. A late record from another course is ignored,
   matching recordStudySeconds.
 
+  DailyMatchesCourses is an in-memory invariant: credited daily seconds
+  equal the sum of course records. DurableConfigLags is the persistence
+  guarantee: the queued config write captures the in-memory total when the
+  turn starts, so disk may lag but must never exceed that in-memory total.
+  The implementation keeps a single latest-snapshot queue, so this model
+  allows only one config write at a time.
+
   persistPendingCourseState queues each persist turn on one promise chain.
   A turn starts write_course_state only after the previous turn finishes,
   then writes the latest pending snapshot. StartWrite therefore requires
@@ -42,10 +49,14 @@ VARIABLES
   elapsed,          \* ghost eligible seconds by course
   diskSeq,          \* sequence number of the value currently on disk
   startedSeq,       \* highest write sequence started for a course
-  daily             \* application-wide credited seconds
+  daily,            \* application-wide credited seconds, in memory
+  configBusy,       \* one queued global-config write
+  configSnap,       \* snapshot captured when the queued write starts
+  configDisk        \* durable application-wide seconds
 
 vars == <<current, video, terminal, eligible, recorded, pendingCourse,
-          pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
+          pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq,
+          daily, configBusy, configSnap, configDisk>>
 
 NoCourse == "none"
 
@@ -64,6 +75,9 @@ Init ==
   /\ diskSeq = [c \in Courses |-> 0]
   /\ startedSeq = [c \in Courses |-> 0]
   /\ daily = 0
+  /\ configBusy = FALSE
+  /\ configSnap = 0
+  /\ configDisk = 0
 
 ActiveSource ==
   IF terminal THEN "terminal"
@@ -76,25 +90,25 @@ Open(c) ==
   /\ current' = c
   /\ pendingCourse' = c
   /\ pendingValue' = recorded[c]
-  /\ UNCHANGED <<video, terminal, eligible, recorded, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
+  /\ UNCHANGED <<video, terminal, eligible, recorded, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily, configBusy, configSnap, configDisk>>
 
 SetVideo(flag) ==
   /\ flag \in BOOLEAN
   /\ video' = flag
   /\ UNCHANGED <<current, terminal, eligible, recorded, pendingCourse, pendingValue,
-                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
+                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily, configBusy, configSnap, configDisk>>
 
 SetTerminal(flag) ==
   /\ flag \in BOOLEAN
   /\ terminal' = flag
   /\ UNCHANGED <<current, video, eligible, recorded, pendingCourse, pendingValue,
-                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
+                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily, configBusy, configSnap, configDisk>>
 
 SetEligible(flag) ==
   /\ flag \in BOOLEAN
   /\ eligible' = flag
   /\ UNCHANGED <<current, video, terminal, recorded, pendingCourse, pendingValue,
-                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
+                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily, configBusy, configSnap, configDisk>>
 
 Tick ==
   /\ current \in Courses
@@ -106,7 +120,7 @@ Tick ==
   /\ pendingCourse' = current
   /\ pendingValue' = recorded[current] + 1
   /\ daily' = daily + 1
-  /\ UNCHANGED <<current, video, terminal, eligible, disk, inflight, nextSeq, diskSeq, startedSeq>>
+  /\ UNCHANGED <<current, video, terminal, eligible, disk, inflight, nextSeq, diskSeq, startedSeq, configBusy, configSnap, configDisk>>
 
 LateRecord(c) ==
   /\ c \in Courses
@@ -118,7 +132,7 @@ LateRecord(c) ==
         ELSE /\ recorded' = [recorded EXCEPT ![c] = @ + 1]
              /\ daily' = daily + 1
              /\ UNCHANGED <<current, video, terminal, eligible, pendingCourse,
-                            pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
+                            pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, configBusy, configSnap, configDisk>>
 
 StartWrite ==
   /\ pendingCourse \in Courses
@@ -128,7 +142,7 @@ StartWrite ==
   /\ nextSeq' = nextSeq + 1
   /\ startedSeq' = [startedSeq EXCEPT ![pendingCourse] = nextSeq]
   /\ UNCHANGED <<current, video, terminal, eligible, recorded, pendingCourse,
-                 pendingValue, disk, elapsed, diskSeq, daily>>
+                 pendingValue, disk, elapsed, diskSeq, daily, configBusy, configSnap, configDisk>>
 
 FinishWrite(w) ==
   /\ w \in inflight
@@ -136,7 +150,23 @@ FinishWrite(w) ==
   /\ diskSeq' = [diskSeq EXCEPT ![w.course] = w.seq]
   /\ inflight' = inflight \ {w}
   /\ UNCHANGED <<current, video, terminal, eligible, recorded, pendingCourse,
-                 pendingValue, nextSeq, elapsed, startedSeq, daily>>
+                 pendingValue, nextSeq, elapsed, startedSeq, daily, configBusy, configSnap, configDisk>>
+
+StartConfig ==
+  /\ ~configBusy
+  /\ configBusy' = TRUE
+  /\ configSnap' = daily
+  /\ UNCHANGED <<current, video, terminal, eligible, recorded, pendingCourse,
+                 pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq,
+                 daily, configDisk>>
+
+FinishConfig ==
+  /\ configBusy
+  /\ configDisk' = configSnap
+  /\ configBusy' = FALSE
+  /\ UNCHANGED <<current, video, terminal, eligible, recorded, pendingCourse,
+                 pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq,
+                 daily, configSnap>>
 
 Next ==
   \/ \E c \in Courses : Open(c)
@@ -147,6 +177,8 @@ Next ==
   \/ \E c \in Courses : LateRecord(c)
   \/ StartWrite
   \/ \E w \in inflight : FinishWrite(w)
+  \/ StartConfig
+  \/ FinishConfig
 
 Spec == Init /\ [][Next]_vars
 
@@ -163,5 +195,10 @@ NoStaleOverwrite ==
 
 DailyMatchesCourses ==
   daily = recorded["A"] + recorded["B"]
+
+DurableConfigLags ==
+  /\ configDisk <= daily
+  /\ configSnap <= daily
+  /\ configBusy => configDisk <= configSnap
 
 =============================================================================

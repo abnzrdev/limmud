@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   annualHeatmap,
   appendRecentActivity,
+  isValidDateKey,
+  recordSavedNote,
   creditStudySeconds,
   dailyGoalProgress,
   emptyStudyLedger,
@@ -157,6 +159,146 @@ describe("study accounting ledger", () => {
     expect(annualHeatmap(ledger, 2026, "2026-12-29")).toEqual([{ date: "2026-12-28", seconds: 9 }]);
   });
 
+  it("keeps leap-day, daylight-saving, and skipped calendar days distinct", () => {
+    let leap = creditStudySeconds(emptyStudyLedger(), {
+      date: "2024-02-29",
+      courseRoot: "course-a",
+      seconds: 6,
+      today: "2024-03-01",
+    });
+    leap = creditStudySeconds(leap, {
+      date: "2024-03-01",
+      courseRoot: "course-a",
+      seconds: 6,
+      today: "2024-03-01",
+    });
+    let dst = creditStudySeconds(emptyStudyLedger(), {
+      date: "2026-03-08",
+      courseRoot: "course-a",
+      seconds: 6,
+      today: "2026-03-09",
+    });
+    dst = creditStudySeconds(dst, {
+      date: "2026-03-09",
+      courseRoot: "course-a",
+      seconds: 6,
+      today: "2026-03-09",
+    });
+    const skipped = creditStudySeconds(
+      creditStudySeconds(emptyStudyLedger(), {
+        date: "2026-02-28",
+        courseRoot: "course-a",
+        seconds: 6,
+        today: "2026-03-02",
+      }),
+      {
+        date: "2026-03-02",
+        courseRoot: "course-a",
+        seconds: 6,
+        today: "2026-03-02",
+      },
+    );
+
+    expect(learningStreak(leap, "2024-03-01")).toBe(2);
+    expect(learningStreak(dst, "2026-03-09")).toBe(2);
+    expect(learningStreak(skipped, "2026-03-02")).toBe(1);
+    expect(learningStreak(leap, "2024-02-31")).toBe(0);
+  });
+
+  it("records a changed markdown note once across restarts and ignores invalid dates", () => {
+    const first = recordSavedNote(emptyStudyLedger(), {
+      courseRoot: "course-a",
+      target: "Week 1/extra.md",
+      contents: "same note",
+      at: "2026-12-29T10:00:00.000Z",
+    });
+    const again = recordSavedNote(first, {
+      courseRoot: "course-a",
+      target: "Week 1/extra.md",
+      contents: "same note",
+      at: "2026-12-29T11:00:00.000Z",
+    });
+    const changed = recordSavedNote(again, {
+      courseRoot: "course-a",
+      target: "Week 1/extra.md",
+      contents: "edited note",
+      at: "2026-12-29T12:00:00.000Z",
+    });
+    expect(again.recentActivity).toHaveLength(1);
+    expect(sanitizeStudyLedger(again).noteFingerprints).toEqual(again.noteFingerprints);
+    expect(changed.recentActivity).toHaveLength(2);
+    expect(isValidDateKey("2024-02-29")).toBe(true);
+    expect(isValidDateKey("2026-02-31")).toBe(false);
+    expect(
+      creditStudySeconds(emptyStudyLedger(), {
+        date: "2026-02-31",
+        courseRoot: "course-a",
+        seconds: 4,
+        today: "2026-03-01",
+      }).days,
+    ).toEqual({});
+  });
+
+  it("fills only the missing course seconds when the ledger lags behind course stats", () => {
+    const partial = creditStudySeconds(emptyStudyLedger(), {
+      date: "2026-12-28",
+      courseRoot: "course-a",
+      seconds: 4,
+      today: "2026-12-29",
+    });
+    const recovered = migrateCourseStudyHistory(
+      partial,
+      [
+        {
+          root: "course-a",
+          stats: { ...emptyStats, todaySeconds: 10, totalSeconds: 40, lastStudyDate: "2026-12-28" },
+        },
+      ],
+      "2026-12-29",
+    );
+    expect(recovered.days["2026-12-28"]?.byCourse["course-a"]).toBe(10);
+    const ahead = creditStudySeconds(emptyStudyLedger(), {
+      date: "2026-12-28",
+      courseRoot: "course-a",
+      seconds: 12,
+      today: "2026-12-29",
+    });
+    expect(
+      migrateCourseStudyHistory(
+        ahead,
+        [
+          {
+            root: "course-a",
+            stats: {
+              ...emptyStats,
+              todaySeconds: 10,
+              totalSeconds: 40,
+              lastStudyDate: "2026-12-28",
+            },
+          },
+        ],
+        "2026-12-29",
+      ).days["2026-12-28"]?.byCourse["course-a"],
+    ).toBe(12);
+    expect(
+      migrateCourseStudyHistory(
+        recovered,
+        [
+          {
+            root: "course-a",
+            stats: {
+              ...emptyStats,
+              todaySeconds: 10,
+              totalSeconds: 40,
+              lastStudyDate: "2026-12-28",
+            },
+          },
+        ],
+        "2026-12-29",
+      ),
+    ).toEqual(recovered);
+  });
+
   it("records recent activity once and replaces unchanged note autosaves", () => {
     let ledger = appendRecentActivity(emptyStudyLedger(), {
       id: "note-1",
@@ -179,8 +321,7 @@ describe("study accounting ledger", () => {
       target: "lesson.md",
       at: "2026-12-29T10:05:00.000Z",
     });
-    expect(ledger.recentActivity).toHaveLength(1);
-    expect(ledger.recentActivity[0]?.id).toBe("note-2");
+    expect(ledger.recentActivity.map((event) => event.id)).toEqual(["note-2", "note-1"]);
   });
 
   it("migrates only recoverable last-study days and stays idempotent", () => {

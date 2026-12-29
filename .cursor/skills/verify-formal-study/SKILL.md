@@ -16,6 +16,7 @@ For the modeled Melha study loop:
 1. Recorded seconds for a course never exceed eligible elapsed seconds for that course.
 2. A late record from another course does not change the current course totals.
 3. After every started write for a course finishes, the disk holds the newest write, not an older one. `persistPendingCourseState` queues each persist turn on one chain, and a turn writes the latest pending snapshot after the previous `write_course_state` finishes. Do not weaken the invariant.
+4. `DailyMatchesCourses` is an in-memory invariant. `DurableConfigLags` is the durable guarantee: a queued `writeAppConfig` may lag behind memory, but disk credit must not exceed the in-memory total, and only one config write runs at a time.
 
 Harm: a learner sees the wrong study time, or one course inherits another course's minutes.
 
@@ -29,6 +30,8 @@ Existing Vitest files are reused as complementary checks, not as a replacement f
 - `src/hooks/useStudyActivityTracker.test.tsx`
 - `src/hooks/useAppModel.test.tsx`
 - `src/test/persistence.test.ts`
+- `src/test/studyAccounting.test.ts`
+- `src/test/latestWriteQueue.test.ts`
 
 ## Coverage
 
@@ -42,6 +45,9 @@ Last confirmed against commit `2b884316c0fad6e01af720a624f76f93d952815b`.
 | floor seconds | `recordStudySeconds` in `src/lib/persistence.ts` |
 | `StartWrite` / `FinishWrite` | `persistPendingCourseState` in `src/hooks/useAppModel.ts` and `write_course_state` in `src-tauri/src/commands/course.rs` |
 | no second video credit path | `AppShell.tsx` records study time through `useStudyActivityTracker` only |
+| `StartConfig` / `FinishConfig` | `createLatestWriteQueue` around `writeAppConfig` in `src/hooks/useAppModel.ts` and `write_json_map` in `src-tauri/src/persistence.rs` |
+| `DailyMatchesCourses` | in-memory `creditStudySeconds` in `src/lib/studyAccounting.ts` |
+| `DurableConfigLags` | queued global config write; disk may lag, never lead |
 
 If any covered file changed after the sync commit, re-read the code, update the model if the design changed, rerun the check, and move the sync commit forward only after the model still describes the code.
 

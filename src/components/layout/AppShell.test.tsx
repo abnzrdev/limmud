@@ -317,6 +317,7 @@ function modelStub(overrides: Partial<AppModel> = {}): AppModel {
       days: {},
       recentActivity: [],
       migratedCourseDays: [],
+      noteFingerprints: {},
     },
     setDailyGoalMinutes: vi.fn(),
     progressPercent: 0,

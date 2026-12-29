@@ -347,7 +347,7 @@ export function recordStudySeconds(
   source: StudyActivitySource = "video",
 ): StudyStats {
   const addedSeconds = Math.max(0, Math.floor(seconds));
-  if (addedSeconds < 1) {
+  if (addedSeconds < 1 || !isValidCalendarDate(today)) {
     return current;
   }
 
@@ -427,12 +427,22 @@ function isPreviousDay(previous: string, today: string): boolean {
 }
 
 function dateOrdinal(value: string): number | null {
+  if (!isValidCalendarDate(value)) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
-    return null;
-  }
-
+  if (!match) return null;
   return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000;
+}
+
+function isValidCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 export function serializeGlobalConfigRecord(value: {

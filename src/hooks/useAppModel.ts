@@ -20,10 +20,12 @@ import {
   type StudyActivitySource,
   type KnownCourse,
 } from "../lib/persistence";
+import { createLatestWriteQueue } from "../lib/latestWriteQueue";
 import {
   appendRecentActivity,
   creditStudySeconds,
   migrateCourseStudyHistory,
+  recordSavedNote,
   setDailyGoalMinutes as applyDailyGoalMinutes,
   type RecentActivityType,
   type StudyLedger,
@@ -192,7 +194,6 @@ export function useAppModel(): AppModel {
   const [knownCourses, setKnownCourses] = useState<DashboardCourse[]>([]);
   const [studyLedger, setStudyLedger] = useState(appDefaults.studyLedger);
   const studyLedgerRef = useRef(appDefaults.studyLedger);
-  const lastSavedNoteRef = useRef<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<CourseEntry | null>(
     findFirstVideo(starterEntries),
   );
@@ -229,6 +230,11 @@ export function useAppModel(): AppModel {
   } | null>(null);
   const courseWriteTimerRef = useRef<number | null>(null);
   const courseWriteChainRef = useRef(Promise.resolve());
+  const enqueueAppConfig = useRef(
+    createLatestWriteQueue(async (record: ReturnType<typeof serializeGlobalConfigRecord>) => {
+      await writeAppConfig(record);
+    }),
+  ).current;
 
   const lessonEntries = selectedEntry
     ? listLessonEntriesForSelection(entries, selectedEntry.id)
@@ -406,10 +412,10 @@ export function useAppModel(): AppModel {
         studyLedgerRef.current = migrated;
         setStudyLedger(migrated);
       } catch {
-        // Browser/dev mode remains usable without native config access.
-      } finally {
-        setDidHydrateAppConfig(true);
+        setStatus("Learning history could not be loaded. Existing files were left unchanged.");
+        return;
       }
+      setDidHydrateAppConfig(true);
     })();
   }, []);
 
@@ -429,8 +435,8 @@ export function useAppModel(): AppModel {
       studyLedger,
     });
 
-    void writeAppConfig(configRecord).catch(() => {
-      // Preserve UI responsiveness if app config persistence fails.
+    void enqueueAppConfig(configRecord).catch(() => {
+      setStatus("Learning history could not be saved. It remains available in this session.");
     });
   }, [
     didHydrateAppConfig,
@@ -441,6 +447,7 @@ export function useAppModel(): AppModel {
     theme,
     timerPresets,
     workspaceLayout,
+    enqueueAppConfig,
   ]);
 
   useEffect(() => {
@@ -682,6 +689,18 @@ export function useAppModel(): AppModel {
     }
   }
 
+  const recordNoteActivity = (courseRoot: string, target: string, contents: string) => {
+    const nextLedger = recordSavedNote(studyLedgerRef.current, {
+      courseRoot,
+      target,
+      contents,
+      at: new Date().toISOString(),
+    });
+    if (nextLedger === studyLedgerRef.current) return;
+    studyLedgerRef.current = nextLedger;
+    setStudyLedger(nextLedger);
+  };
+
   const recordRecentActivity = (type: RecentActivityType, courseRoot: string, target: string) => {
     const at = new Date().toISOString();
     const nextLedger = appendRecentActivity(studyLedgerRef.current, {
@@ -905,13 +924,7 @@ export function useAppModel(): AppModel {
       try {
         setNoteSaveStatus("saving");
         await writeNote(currentCourseRoot, selectedEntry.absolutePath, contents);
-        if (
-          lastSavedNoteRef.current !==
-          `${currentCourseRoot}|${selectedEntry.relativePath}|${contents}`
-        ) {
-          lastSavedNoteRef.current = `${currentCourseRoot}|${selectedEntry.relativePath}|${contents}`;
-          recordRecentActivity("note-saved", currentCourseRoot, selectedEntry.relativePath);
-        }
+        recordNoteActivity(currentCourseRoot, selectedEntry.relativePath, contents);
         setStatus(`Saved ${fileNameOf(notePath)}`);
         setNoteSaveStatus("saved");
         setNoteSaveError(null);
@@ -936,6 +949,9 @@ export function useAppModel(): AppModel {
       if (!currentCourseRoot || !isTauriRuntime())
         throw new Error("Text files require an open course in the desktop app.");
       await writeEditableTextFile(currentCourseRoot, relativePath, contents);
+      if (/\.(?:md|markdown)$/i.test(relativePath)) {
+        recordNoteActivity(currentCourseRoot, relativePath, contents);
+      }
       setStatus(`Saved ${fileNameOf(relativePath)}`);
     },
     pickTimerPreset: (minutes) => {

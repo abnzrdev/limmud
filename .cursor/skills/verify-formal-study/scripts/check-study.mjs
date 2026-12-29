@@ -54,6 +54,12 @@ function checkCodeSync() {
   ) {
     findings.push("useAppModel.ts no longer ignores a late study record from another course.");
   }
+  if (!model.includes("createLatestWriteQueue")) {
+    findings.push("useAppModel.ts no longer queues global config writes.");
+  }
+  if (!model.includes("recordSavedNote(studyLedgerRef.current")) {
+    findings.push("useAppModel.ts no longer records note saves through the persisted ledger.");
+  }
   if (!model.includes("creditStudySeconds(studyLedgerRef.current")) {
     findings.push(
       "useAppModel.ts no longer credits the application-wide study ledger from the existing tracker.",
@@ -111,6 +117,7 @@ const vitest = run("npx", [
   "src/hooks/useAppModel.test.tsx",
   "src/test/persistence.test.ts",
   "src/test/studyAccounting.test.ts",
+  "src/test/latestWriteQueue.test.ts",
 ]);
 fs.writeFileSync(path.join(ARTIFACTS, "vitest.txt"), `${vitest.stdout}\n${vitest.stderr}\n`);
 if (vitest.status !== 0) {

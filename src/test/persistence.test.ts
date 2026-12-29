@@ -3,6 +3,7 @@ import {
   createTodoItem,
   deserializeLessonStateRecord,
   deserializeGlobalConfigRecord,
+  localDateKey,
   recordStudySeconds,
   sanitizeWorkspaceLayout,
   serializeLessonStateRecord,
@@ -194,6 +195,38 @@ describe("lesson state record helpers", () => {
     });
   });
 
+  it("rolls the local calendar date at midnight without using elapsed hours", () => {
+    expect(localDateKey(new Date(2026, 11, 28, 23, 59, 59))).toBe("2026-12-28");
+    expect(localDateKey(new Date(2026, 11, 29, 0, 0, 0))).toBe("2026-12-29");
+    expect(localDateKey(new Date(2024, 1, 29, 0, 0, 0))).toBe("2024-02-29");
+    expect(localDateKey(new Date(2026, 2, 8, 1, 30, 0))).toBe("2026-03-08");
+    expect(localDateKey(new Date(2026, 2, 8, 3, 30, 0))).toBe("2026-03-08");
+  });
+
+  it("keeps calendar streaks across leap day and daylight-saving dates", () => {
+    const leap = recordStudySeconds(
+      recordStudySeconds(withDefaultLessonState({}).studyStats, 1, "2024-02-29"),
+      1,
+      "2024-03-01",
+    );
+    const dst = recordStudySeconds(
+      recordStudySeconds(withDefaultLessonState({}).studyStats, 1, "2026-03-08"),
+      1,
+      "2026-03-09",
+    );
+    const invalid = recordStudySeconds(withDefaultLessonState({}).studyStats, 5, "2026-02-31");
+    const skipped = recordStudySeconds(
+      recordStudySeconds(withDefaultLessonState({}).studyStats, 1, "2026-02-28"),
+      1,
+      "2026-03-02",
+    );
+
+    expect(leap.streakDays).toBe(2);
+    expect(dst.streakDays).toBe(2);
+    expect(invalid).toEqual(withDefaultLessonState({}).studyStats);
+    expect(skipped.streakDays).toBe(1);
+  });
+
   it("starts a streak only after at least one watched second", () => {
     const empty = withDefaultLessonState({}).studyStats;
     const untouched = recordStudySeconds(empty, 0, "2026-07-15");
@@ -270,6 +303,7 @@ describe("global config record helpers", () => {
         },
         recentActivity: [],
         migratedCourseDays: [],
+        noteFingerprints: {},
       },
     });
 

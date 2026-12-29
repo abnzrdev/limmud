@@ -26,6 +26,7 @@ export interface StudyLedger {
   days: Record<string, DailyStudyRecord>;
   recentActivity: RecentActivityEvent[];
   migratedCourseDays: string[];
+  noteFingerprints: Record<string, string>;
 }
 
 export interface CourseStudySnapshot {
@@ -40,6 +41,7 @@ export function emptyStudyLedger(): StudyLedger {
     days: {},
     recentActivity: [],
     migratedCourseDays: [],
+    noteFingerprints: {},
   };
 }
 
@@ -73,7 +75,46 @@ export function sanitizeStudyLedger(value: unknown): StudyLedger {
     days,
     recentActivity: sanitizeRecentActivity(source.recentActivity),
     migratedCourseDays: stringList(source.migratedCourseDays),
+    noteFingerprints: sanitizeFingerprints(source.noteFingerprints),
   };
+}
+
+export function recordSavedNote(
+  ledger: StudyLedger,
+  input: { courseRoot: string; target: string; contents: string; at: string },
+): StudyLedger {
+  if (!input.courseRoot || !input.target || !input.at) return ledger;
+  const key = `${input.courseRoot}|${input.target}`;
+  const fingerprint = noteFingerprint(input.contents);
+  if (ledger.noteFingerprints[key] === fingerprint) return ledger;
+  const withEvent = appendRecentActivity(ledger, {
+    id: `note-saved:${key}:${input.at}`,
+    type: "note-saved",
+    courseRoot: input.courseRoot,
+    target: input.target,
+    at: input.at,
+  });
+  return {
+    ...withEvent,
+    noteFingerprints: { ...withEvent.noteFingerprints, [key]: fingerprint },
+  };
+}
+
+function noteFingerprint(contents: string): string {
+  let hash = 5381;
+  for (let index = 0; index < contents.length; index += 1) {
+    hash = ((hash * 33) ^ contents.charCodeAt(index)) >>> 0;
+  }
+  return hash.toString(16);
+}
+
+function sanitizeFingerprints(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const fingerprints: Record<string, string> = {};
+  for (const [key, fingerprint] of Object.entries(value as Record<string, unknown>)) {
+    if (key && typeof fingerprint === "string" && fingerprint) fingerprints[key] = fingerprint;
+  }
+  return fingerprints;
 }
 
 export function creditStudySeconds(
@@ -82,7 +123,13 @@ export function creditStudySeconds(
 ): StudyLedger {
   const today = input.today ?? localDateKey(new Date());
   const added = Math.max(0, Math.floor(input.seconds));
-  if (added < 1 || !input.courseRoot || !isDateKey(input.date) || input.date > today) {
+  if (
+    added < 1 ||
+    !input.courseRoot ||
+    !isValidDateKey(input.date) ||
+    !isValidDateKey(today) ||
+    input.date > today
+  ) {
     return ledger;
   }
 
@@ -148,18 +195,6 @@ export function annualHeatmap(
 export function appendRecentActivity(ledger: StudyLedger, event: RecentActivityEvent): StudyLedger {
   if (!event.id || !event.courseRoot || !event.target || !event.at) return ledger;
   if (ledger.recentActivity.some((item) => item.id === event.id)) return ledger;
-  const latest = ledger.recentActivity[0];
-  if (
-    event.type === "note-saved" &&
-    latest?.type === "note-saved" &&
-    latest.courseRoot === event.courseRoot &&
-    latest.target === event.target
-  ) {
-    return {
-      ...ledger,
-      recentActivity: [event, ...ledger.recentActivity.slice(1)].slice(0, MAX_RECENT_ACTIVITY),
-    };
-  }
   return {
     ...ledger,
     recentActivity: [event, ...ledger.recentActivity].slice(0, MAX_RECENT_ACTIVITY),
@@ -280,7 +315,19 @@ function localDateKey(date: Date): string {
 }
 
 function isDateKey(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return isValidDateKey(value);
+}
+
+export function isValidDateKey(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 function previousDateKey(value: string): string | null {
