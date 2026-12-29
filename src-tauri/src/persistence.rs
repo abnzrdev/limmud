@@ -56,12 +56,24 @@ pub fn write_resource_metadata(path: &Path, resources: &[LessonResource]) -> io:
 }
 
 pub fn read_json_map(path: &Path) -> io::Result<BTreeMap<String, String>> {
-    if !path.exists() {
-        return Ok(BTreeMap::new());
+    let tmp = json_map_tmp_path(path);
+    if path.exists() {
+        match parse_json_map(path) {
+            Ok(value) => return Ok(value),
+            Err(_) if tmp.exists() => {
+                let recovered = parse_json_map(&tmp)?;
+                let _ = replace_file(&tmp, path);
+                return Ok(recovered);
+            }
+            Err(error) => return Err(error),
+        }
     }
-
-    let raw = fs::read_to_string(path)?;
-    serde_json::from_str(&raw).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    if tmp.exists() {
+        let recovered = parse_json_map(&tmp)?;
+        let _ = replace_file(&tmp, path);
+        return Ok(recovered);
+    }
+    Ok(BTreeMap::new())
 }
 
 pub fn write_json_map(path: &Path, value: &BTreeMap<String, String>) -> io::Result<()> {
@@ -71,7 +83,31 @@ pub fn write_json_map(path: &Path, value: &BTreeMap<String, String>) -> io::Resu
 
     let raw = serde_json::to_string_pretty(value)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-    fs::write(path, format!("{raw}\n"))
+    let tmp = json_map_tmp_path(path);
+    fs::write(&tmp, format!("{raw}\n"))?;
+    replace_file(&tmp, path)
+}
+
+fn parse_json_map(path: &Path) -> io::Result<BTreeMap<String, String>> {
+    let raw = fs::read_to_string(path)?;
+    serde_json::from_str(&raw).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+fn json_map_tmp_path(path: &Path) -> PathBuf {
+    let mut tmp = path.as_os_str().to_os_string();
+    tmp.push(".tmp");
+    PathBuf::from(tmp)
+}
+
+fn replace_file(tmp: &Path, path: &Path) -> io::Result<()> {
+    match fs::rename(tmp, path) {
+        Ok(()) => Ok(()),
+        Err(_) if path.exists() => {
+            fs::remove_file(path)?;
+            fs::rename(tmp, path)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 pub fn split_course_state(
@@ -141,5 +177,69 @@ mod tests {
         fs::remove_file(path).expect("remove config fixture");
 
         assert_eq!(restored, expected);
+    }
+
+    #[test]
+    fn later_json_map_write_replaces_the_whole_document() {
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "limmud-config-replace-{}-{suffix}.json",
+            std::process::id()
+        ));
+        let mut older = BTreeMap::new();
+        older.insert(
+            "studyLedger".into(),
+            r#"{"days":{"2026-12-28":{"seconds":1}}}"#.into(),
+        );
+        let mut newer = BTreeMap::new();
+        newer.insert(
+            "studyLedger".into(),
+            r#"{"days":{"2026-12-29":{"seconds":2}}}"#.into(),
+        );
+
+        write_json_map(&path, &older).expect("write older config");
+        write_json_map(&path, &newer).expect("write newer config");
+        let restored = read_json_map(&path).expect("read replaced config");
+        fs::remove_file(path).expect("remove config fixture");
+
+        assert_eq!(restored, newer);
+    }
+
+    #[test]
+    fn interrupted_json_map_write_recovers_from_the_temporary_document() {
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "limmud-config-recover-{}-{suffix}.json",
+            std::process::id()
+        ));
+        let tmp = {
+            let mut value = path.as_os_str().to_os_string();
+            value.push(".tmp");
+            std::path::PathBuf::from(value)
+        };
+        let mut newer = BTreeMap::new();
+        newer.insert(
+            "studyLedger".into(),
+            r#"{"days":{"2026-12-29":{"seconds":4}}}"#.into(),
+        );
+        write_json_map(&path, &newer).expect("seed config");
+        fs::write(
+            &tmp,
+            serde_json::to_string_pretty(&newer).expect("tmp json"),
+        )
+        .expect("leave tmp");
+        fs::write(&path, "{").expect("truncate primary");
+
+        let restored = read_json_map(&path).expect("recover interrupted write");
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&tmp);
+
+        assert_eq!(restored, newer);
     }
 }

@@ -20,6 +20,16 @@ import {
   type StudyActivitySource,
   type KnownCourse,
 } from "../lib/persistence";
+import { createLatestWriteQueue } from "../lib/latestWriteQueue";
+import {
+  appendRecentActivity,
+  creditStudySeconds,
+  migrateCourseStudyHistory,
+  recordSavedNote,
+  setDailyGoalMinutes as applyDailyGoalMinutes,
+  type RecentActivityType,
+  type StudyLedger,
+} from "../lib/studyAccounting";
 import { pickSubtitleForVideo } from "../lib/subtitleMatch";
 import {
   chooseCoursePath,
@@ -80,6 +90,8 @@ export interface AppModel {
   bookmarkedLessons: string[];
   bookmarkedEntries: CourseEntry[];
   studyStats: ReturnType<typeof withDefaultLessonState>["studyStats"];
+  studyLedger: StudyLedger;
+  setDailyGoalMinutes: (minutes: number) => void;
   progressPercent: number;
   knownCourses: DashboardCourse[];
   status: string;
@@ -131,6 +143,7 @@ export interface DashboardCourse extends KnownCourse {
   lessonNames: string[];
   bookmarkedLessonNames: string[];
   noteNames: string[];
+  studyStats: ReturnType<typeof withDefaultLessonState>["studyStats"] | null;
 }
 
 const starterEntries: CourseEntry[] = [
@@ -179,6 +192,8 @@ export function useAppModel(): AppModel {
   const [workspaceLayout, setWorkspaceLayout] = useState(appDefaults.workspaceLayout);
   const [dictionaryLayout, setDictionaryLayout] = useState(appDefaults.dictionaryLayout);
   const [knownCourses, setKnownCourses] = useState<DashboardCourse[]>([]);
+  const [studyLedger, setStudyLedger] = useState(appDefaults.studyLedger);
+  const studyLedgerRef = useRef(appDefaults.studyLedger);
   const [selectedEntry, setSelectedEntry] = useState<CourseEntry | null>(
     findFirstVideo(starterEntries),
   );
@@ -215,6 +230,11 @@ export function useAppModel(): AppModel {
   } | null>(null);
   const courseWriteTimerRef = useRef<number | null>(null);
   const courseWriteChainRef = useRef(Promise.resolve());
+  const enqueueAppConfig = useRef(
+    createLatestWriteQueue(async (record: ReturnType<typeof serializeGlobalConfigRecord>) => {
+      await writeAppConfig(record);
+    }),
+  ).current;
 
   const lessonEntries = selectedEntry
     ? listLessonEntriesForSelection(entries, selectedEntry.id)
@@ -367,6 +387,8 @@ export function useAppModel(): AppModel {
         setTimerPresets(hydrated.timerPresets);
         setWorkspaceLayout(hydrated.workspaceLayout);
         setDictionaryLayout(hydrated.dictionaryLayout);
+        studyLedgerRef.current = hydrated.studyLedger;
+        setStudyLedger(hydrated.studyLedger);
         const registry = hydrated.knownCourses.length
           ? hydrated.knownCourses
           : hydrated.lastOpenedCourse
@@ -379,12 +401,21 @@ export function useAppModel(): AppModel {
                 },
               ]
             : [];
-        setKnownCourses(await Promise.all(registry.map(loadDashboardCourse)));
+        const loadedCourses = await Promise.all(registry.map(loadDashboardCourse));
+        setKnownCourses(loadedCourses);
+        const migrated = migrateCourseStudyHistory(
+          studyLedgerRef.current,
+          loadedCourses.flatMap((course) =>
+            course.studyStats ? [{ root: course.root, stats: course.studyStats }] : [],
+          ),
+        );
+        studyLedgerRef.current = migrated;
+        setStudyLedger(migrated);
       } catch {
-        // Browser/dev mode remains usable without native config access.
-      } finally {
-        setDidHydrateAppConfig(true);
+        setStatus("Learning history could not be loaded. Existing files were left unchanged.");
+        return;
       }
+      setDidHydrateAppConfig(true);
     })();
   }, []);
 
@@ -401,19 +432,22 @@ export function useAppModel(): AppModel {
       workspaceLayout,
       dictionaryLayout,
       knownCourses,
+      studyLedger,
     });
 
-    void writeAppConfig(configRecord).catch(() => {
-      // Preserve UI responsiveness if app config persistence fails.
+    void enqueueAppConfig(configRecord).catch(() => {
+      setStatus("Learning history could not be saved. It remains available in this session.");
     });
   }, [
     didHydrateAppConfig,
     dictionaryLayout,
     knownCourses,
+    studyLedger,
     lastOpenedCourse,
     theme,
     timerPresets,
     workspaceLayout,
+    enqueueAppConfig,
   ]);
 
   useEffect(() => {
@@ -499,6 +533,7 @@ export function useAppModel(): AppModel {
           noteNames: collectEntriesByKind(scannedEntries, "note").map((entry) =>
             courseEntryName(entry.name),
           ),
+          studyStats: hydratedState.studyStats,
         }),
       );
       setEntries(scannedEntries);
@@ -654,6 +689,31 @@ export function useAppModel(): AppModel {
     }
   }
 
+  const recordNoteActivity = (courseRoot: string, target: string, contents: string) => {
+    const nextLedger = recordSavedNote(studyLedgerRef.current, {
+      courseRoot,
+      target,
+      contents,
+      at: new Date().toISOString(),
+    });
+    if (nextLedger === studyLedgerRef.current) return;
+    studyLedgerRef.current = nextLedger;
+    setStudyLedger(nextLedger);
+  };
+
+  const recordRecentActivity = (type: RecentActivityType, courseRoot: string, target: string) => {
+    const at = new Date().toISOString();
+    const nextLedger = appendRecentActivity(studyLedgerRef.current, {
+      id: `${type}:${courseRoot}:${target}:${at}`,
+      type,
+      courseRoot,
+      target,
+      at,
+    });
+    studyLedgerRef.current = nextLedger;
+    setStudyLedger(nextLedger);
+  };
+
   return {
     entries,
     shouldAutoPlaySelectedEntry,
@@ -686,6 +746,12 @@ export function useAppModel(): AppModel {
       setLessonTags((current) => ({ ...current, [path]: normalizeTags(tags) }));
     },
     studyStats: visibleStudyStats,
+    studyLedger,
+    setDailyGoalMinutes: (minutes) => {
+      const nextLedger = applyDailyGoalMinutes(studyLedgerRef.current, minutes);
+      studyLedgerRef.current = nextLedger;
+      setStudyLedger(nextLedger);
+    },
     progressPercent,
     knownCourses,
     status,
@@ -821,6 +887,9 @@ export function useAppModel(): AppModel {
       }
 
       saveVideoProgressForEntry(selectedEntry, completedSeconds);
+      if (!completedLessons.includes(selectedEntry.relativePath) && currentCourseRoot) {
+        recordRecentActivity("lesson-completed", currentCourseRoot, selectedEntry.relativePath);
+      }
       setCompletedLessons((current) => addString(current, selectedEntry.relativePath));
       const nextEntry = findNextVideo(entries, selectedEntry.id);
       if (!nextEntry) {
@@ -855,6 +924,7 @@ export function useAppModel(): AppModel {
       try {
         setNoteSaveStatus("saving");
         await writeNote(currentCourseRoot, selectedEntry.absolutePath, contents);
+        recordNoteActivity(currentCourseRoot, selectedEntry.relativePath, contents);
         setStatus(`Saved ${fileNameOf(notePath)}`);
         setNoteSaveStatus("saved");
         setNoteSaveError(null);
@@ -879,6 +949,9 @@ export function useAppModel(): AppModel {
       if (!currentCourseRoot || !isTauriRuntime())
         throw new Error("Text files require an open course in the desktop app.");
       await writeEditableTextFile(currentCourseRoot, relativePath, contents);
+      if (/\.(?:md|markdown)$/i.test(relativePath)) {
+        recordNoteActivity(currentCourseRoot, relativePath, contents);
+      }
       setStatus(`Saved ${fileNameOf(relativePath)}`);
     },
     pickTimerPreset: (minutes) => {
@@ -922,9 +995,20 @@ export function useAppModel(): AppModel {
       if (sourceCourseRoot !== undefined && sourceCourseRoot !== currentCourseRootRef.current) {
         return;
       }
+      const previousTotal = studyStatsRef.current.totalSeconds;
       const nextStats = recordStudySeconds(studyStatsRef.current, seconds, undefined, source);
       studyStatsRef.current = nextStats;
       setStudyStats(nextStats);
+      const addedSeconds = nextStats.totalSeconds - previousTotal;
+      if (addedSeconds > 0 && currentCourseRootRef.current) {
+        const nextLedger = creditStudySeconds(studyLedgerRef.current, {
+          date: localDateKey(new Date()),
+          courseRoot: currentCourseRootRef.current,
+          seconds: addedSeconds,
+        });
+        studyLedgerRef.current = nextLedger;
+        setStudyLedger(nextLedger);
+      }
       const pending = pendingCourseWriteRef.current;
       if (pending && pending.courseRoot === currentCourseRootRef.current) {
         pending.state = {
@@ -993,6 +1077,13 @@ export function useAppModel(): AppModel {
         setStatus("No video lessons selected");
         return;
       }
+      if (done && currentCourseRoot) {
+        for (const path of selected) {
+          if (!completedLessons.includes(path)) {
+            recordRecentActivity("lesson-completed", currentCourseRoot, path);
+          }
+        }
+      }
       setCompletedLessons((current) =>
         done
           ? [...new Set([...current, ...selected])]
@@ -1008,12 +1099,12 @@ export function useAppModel(): AppModel {
         return;
       }
 
+      const markingDone = !completedLessons.includes(selectedEntry.relativePath);
       setCompletedLessons((current) => toggleString(current, selectedEntry.relativePath));
-      setStatus(
-        completedLessons.includes(selectedEntry.relativePath)
-          ? "Lesson marked not done"
-          : "Lesson marked done",
-      );
+      if (markingDone && currentCourseRoot) {
+        recordRecentActivity("lesson-completed", currentCourseRoot, selectedEntry.relativePath);
+      }
+      setStatus(markingDone ? "Lesson marked done" : "Lesson marked not done");
     },
     toggleLessonBookmark: () => {
       if (!selectedEntry || selectedEntry.kind !== "video") {
@@ -1021,12 +1112,12 @@ export function useAppModel(): AppModel {
         return;
       }
 
+      const addingBookmark = !bookmarkedLessons.includes(selectedEntry.relativePath);
       setBookmarkedLessons((current) => toggleString(current, selectedEntry.relativePath));
-      setStatus(
-        bookmarkedLessons.includes(selectedEntry.relativePath)
-          ? "Bookmark removed"
-          : "Lesson bookmarked",
-      );
+      if (addingBookmark && currentCourseRoot) {
+        recordRecentActivity("lesson-bookmarked", currentCourseRoot, selectedEntry.relativePath);
+      }
+      setStatus(addingBookmark ? "Lesson bookmarked" : "Bookmark removed");
     },
   };
 }
@@ -1089,6 +1180,7 @@ async function loadDashboardCourse(course: KnownCourse): Promise<DashboardCourse
         .filter((entry) => state.bookmarkedLessons.includes(entry.relativePath))
         .map((entry) => courseEntryName(entry.name)),
       noteNames: collectEntriesByKind(entries, "note").map((entry) => courseEntryName(entry.name)),
+      studyStats: state.studyStats,
     };
   } catch {
     return {
@@ -1102,6 +1194,7 @@ async function loadDashboardCourse(course: KnownCourse): Promise<DashboardCourse
       lessonNames: [],
       bookmarkedLessonNames: [],
       noteNames: [],
+      studyStats: null,
     };
   }
 }

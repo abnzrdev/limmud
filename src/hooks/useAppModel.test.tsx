@@ -21,6 +21,7 @@ const {
   writeAppConfig,
   writeCourseState,
   writeNote,
+  writeEditableTextFile,
   chooseCourseCover,
   installCourseCover,
   removeCourseCover,
@@ -41,6 +42,7 @@ const {
   writeAppConfig: vi.fn(),
   writeCourseState: vi.fn(),
   writeNote: vi.fn(),
+  writeEditableTextFile: vi.fn(),
   chooseCourseCover: vi.fn(),
   installCourseCover: vi.fn(),
   removeCourseCover: vi.fn(),
@@ -70,6 +72,7 @@ vi.mock("../lib/tauri", () => ({
   writeRecoveryDraft,
   writeCourseState,
   writeNote,
+  writeEditableTextFile,
 }));
 
 describe("useAppModel auto advance", () => {
@@ -84,6 +87,7 @@ describe("useAppModel auto advance", () => {
     writeAppConfig.mockResolvedValue(undefined);
     writeCourseState.mockResolvedValue(undefined);
     writeNote.mockResolvedValue(undefined);
+    writeEditableTextFile.mockResolvedValue(undefined);
     writeRecoveryDraft.mockResolvedValue(undefined);
     removeRecoveryDraft.mockResolvedValue(undefined);
   });
@@ -786,6 +790,193 @@ describe("useAppModel auto advance", () => {
     act(() => result.current.recordStudySeconds("video", 1, "/tmp/course"));
 
     expect(result.current.studyStats.totalSeconds).toBe(0);
+    expect(result.current.studyLedger.days).toEqual({});
+  });
+
+  it("credits application-wide study history from the existing course tracker", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+
+    act(() => {
+      result.current.recordStudySeconds("video", 2);
+      result.current.recordStudySeconds("terminal", 3);
+    });
+
+    const today = result.current.studyStats.lastStudyDate;
+    expect(result.current.studyLedger.days[today ?? ""]).toMatchObject({
+      seconds: 5,
+      byCourse: { "/tmp/course": 5 },
+    });
+  });
+
+  it("records one completion event when a lesson auto-advances", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    await act(async () => result.current.advanceToNextLesson(4));
+
+    expect(
+      result.current.studyLedger.recentActivity.filter(
+        (event) => event.type === "lesson-completed",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("persists a validated daily study goal", async () => {
+    const { result } = renderHook(() => useAppModel());
+    await waitFor(() => expect(result.current.studyLedger.dailyGoalMinutes).toBe(60));
+    act(() => result.current.setDailyGoalMinutes(45));
+    expect(result.current.studyLedger.dailyGoalMinutes).toBe(45);
+    act(() => result.current.setDailyGoalMinutes(0));
+    expect(result.current.studyLedger.dailyGoalMinutes).toBe(60);
+  });
+
+  it("migrates recoverable course study days into the application ledger once", async () => {
+    const today = new Date();
+    const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    readAppConfig.mockResolvedValue({
+      knownCourses: JSON.stringify([
+        {
+          root: "/tmp/course",
+          name: "Course",
+          lastOpenedAt: "2026-08-10T10:00:00.000Z",
+          coverPath: null,
+        },
+      ]),
+    });
+    scanCourse.mockResolvedValue(courseEntries());
+    readCourseState.mockResolvedValue({
+      studyStats: JSON.stringify({
+        todaySeconds: 12,
+        totalSeconds: 50,
+        streakDays: 1,
+        lastStudyDate: date,
+      }),
+    });
+
+    const { result } = renderHook(() => useAppModel());
+    await waitFor(() => expect(result.current.studyLedger.days[date]?.seconds).toBe(12));
+    await waitFor(() =>
+      expect(writeAppConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          studyLedger: expect.stringContaining(`"seconds":12`),
+        }),
+      ),
+    );
+  });
+
+  it("records extra markdown saves and ignores unchanged notes after a lesson switch", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+
+    await act(async () => {
+      await result.current.saveNote("Updated notes");
+    });
+    await act(async () => {
+      await result.current.saveTextFile("Week 1/extra.md", "side notes");
+    });
+    await act(async () => {
+      await result.current.saveTextFile("Week 1/extra.md", "side notes");
+    });
+    const second = result.current.entries
+      .flatMap((entry) => entry.children ?? [])
+      .find((entry) => entry.relativePath === "Week 1/second.mp4");
+    await act(async () => {
+      await result.current.selectEntry(second!);
+    });
+    const first = result.current.entries
+      .flatMap((entry) => entry.children ?? [])
+      .find((entry) => entry.relativePath === "Week 1/intro.mp4");
+    await act(async () => {
+      await result.current.selectEntry(first!);
+    });
+    await act(async () => {
+      await result.current.saveNote("Updated notes");
+    });
+
+    expect(
+      result.current.studyLedger.recentActivity.filter((event) => event.type === "note-saved"),
+    ).toHaveLength(2);
+    expect(result.current.studyLedger.recentActivity.map((event) => event.target)).toEqual(
+      expect.arrayContaining(["Week 1/extra.md", "Week 1/intro.mp4"]),
+    );
+  });
+
+  it("does not duplicate an unchanged note save after restart", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const first = renderHook(() => useAppModel());
+    await act(async () => first.result.current.openCourse());
+    await act(async () => {
+      await first.result.current.saveNote("Updated notes");
+    });
+    await waitFor(() => expect(writeAppConfig).toHaveBeenCalled());
+    const saved = writeAppConfig.mock.calls.at(-1)?.[0] as Record<string, string>;
+    first.unmount();
+
+    readAppConfig.mockResolvedValue(saved);
+    const second = renderHook(() => useAppModel());
+    await waitFor(() => expect(second.result.current.studyLedger.recentActivity).toHaveLength(1));
+    await act(async () => second.result.current.openCourse());
+    await act(async () => {
+      await second.result.current.saveNote("Updated notes");
+    });
+    expect(
+      second.result.current.studyLedger.recentActivity.filter(
+        (event) => event.type === "note-saved",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("does not record a failed note save", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    writeNote.mockRejectedValue({ kind: "io", message: "disk full", recoverable: true });
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    await act(async () => {
+      await result.current.saveNote("Updated notes");
+    });
+    expect(result.current.studyLedger.recentActivity).toEqual([]);
+  });
+
+  it("does not overwrite config after a failed history load", async () => {
+    readAppConfig.mockRejectedValue(new Error("invalid data"));
+    const { result } = renderHook(() => useAppModel());
+    await waitFor(() =>
+      expect(result.current.status).toBe(
+        "Learning history could not be loaded. Existing files were left unchanged.",
+      ),
+    );
+    expect(writeAppConfig).not.toHaveBeenCalled();
+  });
+
+  it("keeps in-memory study history when a config save fails", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    writeAppConfig.mockRejectedValue(new Error("disk full"));
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    act(() => result.current.recordStudySeconds("video", 4));
+    await waitFor(() =>
+      expect(result.current.status).toBe(
+        "Learning history could not be saved. It remains available in this session.",
+      ),
+    );
+    expect(
+      result.current.studyLedger.days[result.current.studyStats.lastStudyDate ?? ""]?.seconds,
+    ).toBe(4);
   });
 
   it("restores persisted study stats for the course", async () => {
