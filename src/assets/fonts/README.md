@@ -1,6 +1,6 @@
 # Melha typography
 
-Melha uses Trench Slab Medium for headings and General Sans for UI text when available. Home uses General Sans for both headings and UI text, with bundled Geist as its fallback. Other screens fall back to Georgia and Inter. Both bundled fonts use the SIL Open Font License.
+Melha uses Trench Slab Medium for headings and General Sans for UI text when available. Headings fall back to Georgia. UI text falls back to Geist on Home and Inter elsewhere. Both bundled fonts use the SIL Open Font License.
 
 For a private local build, obtain the fonts directly from Fontshare under the ITF Free Font License. [Trench Slab](https://www.fontshare.com/fonts/trench-slab), [General Sans](https://www.fontshare.com/fonts/general-sans), [ITF Free Font License](https://www.fontshare.com/licenses/fs-1-1)
 

@@ -136,7 +136,7 @@ await withPage(async (cdp, state) => {
       await cdp.send("CSS.enable");
       const { root } = await cdp.send("DOM.getDocument");
       for (const [selector, family] of [
-        [".home-dashboard h1", process.argv.includes("--before") ? "Trench Slab" : "General Sans"],
+        [".home-dashboard h1", "Trench Slab"],
         [".home-heatmap-description", "General Sans"],
         [".home-primary", "General Sans"],
       ]) {
@@ -172,6 +172,7 @@ await withPage(async (cdp, state) => {
       [1100, 720],
       [1280, 800],
       [1440, 900],
+      [1536, 864],
       [1650, 928],
       [1920, 1080],
     ]) {

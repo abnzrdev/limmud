@@ -38,17 +38,16 @@
 .home-dashboard h2 {
   margin: 0;
   color: var(--app-copy);
-  font-family: var(--home-font);
+  font-family: var(--app-font-heading);
+  font-weight: t.$weight-medium;
 }
 .home-dashboard h1 {
   font-size: t.$font-timer;
-  font-weight: t.$weight-700;
   letter-spacing: t.$tracking-negative-0-02em;
   line-height: t.$leading-1-1;
 }
 .home-dashboard h2 {
   font-size: t.$font-title;
-  font-weight: t.$weight-semibold;
   letter-spacing: t.$tracking-negative-0-02em;
 }
 .home-dashboard-header p,
@@ -436,6 +435,11 @@
   }
   .home-activity .home-activity-expanded {
     max-block-size: t.$home-activity-limit-roomy;
+  }
+}
+@media (min-height: t.$breakpoint-760) {
+  .home-dashboard:has(.home-activity li:nth-child(4)):not(:has(.home-activity-expanded)) {
+    align-content: space-between;
   }
 }
 @media (min-height: t.$breakpoint-920) {
