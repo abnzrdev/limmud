@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -281,7 +282,7 @@ def build_pack(options: BuildOptions) -> dict[str, Any]:
     os.close(descriptor)
     temporary = Path(temporary_name)
     try:
-        with sqlite3.connect(temporary) as db:
+        with closing(sqlite3.connect(temporary)) as db:
             create_schema(db)
             db.execute("INSERT INTO pack_metadata VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
             db.execute("INSERT INTO pack_metadata VALUES ('build_complete', '0')")
