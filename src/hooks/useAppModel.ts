@@ -214,6 +214,7 @@ export function useAppModel(): AppModel {
     state: ReturnType<typeof serializeLessonStateRecord>;
   } | null>(null);
   const courseWriteTimerRef = useRef<number | null>(null);
+  const courseWriteChainRef = useRef(Promise.resolve());
 
   const lessonEntries = selectedEntry
     ? listLessonEntriesForSelection(entries, selectedEntry.id)
@@ -279,21 +280,34 @@ export function useAppModel(): AppModel {
       window.clearTimeout(courseWriteTimerRef.current);
       courseWriteTimerRef.current = null;
     }
-    const pending = pendingCourseWriteRef.current;
-    if (!pending || !isTauriRuntime()) {
-      return null;
-    }
-    try {
-      await writeCourseState(pending.courseRoot, pending.state);
-      persistenceErrorRef.current = null;
-      return null;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const warning = `Progress save failed: ${message}`;
-      persistenceErrorRef.current = warning;
-      setStatus(warning);
-      return warning;
-    }
+
+    const writeLatestPendingSnapshot = async (): Promise<string | null> => {
+      const pending = pendingCourseWriteRef.current;
+      if (!pending || !isTauriRuntime()) {
+        return null;
+      }
+      try {
+        await writeCourseState(pending.courseRoot, pending.state);
+        persistenceErrorRef.current = null;
+        return null;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const warning = `Progress save failed: ${message}`;
+        persistenceErrorRef.current = warning;
+        setStatus(warning);
+        return warning;
+      }
+    };
+
+    const writeTurn = courseWriteChainRef.current.then(
+      writeLatestPendingSnapshot,
+      writeLatestPendingSnapshot,
+    );
+    courseWriteChainRef.current = writeTurn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return writeTurn;
   }
 
   async function flushCourseState(): Promise<void> {
@@ -332,10 +346,7 @@ export function useAppModel(): AppModel {
 
   useEffect(() => {
     return () => {
-      const pending = pendingCourseWriteRef.current;
-      if (pending && isTauriRuntime()) {
-        void writeCourseState(pending.courseRoot, pending.state);
-      }
+      void persistPendingCourseState();
     };
   }, []);
 
