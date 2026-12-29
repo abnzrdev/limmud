@@ -74,7 +74,7 @@ Standards:
 node .cursor/skills/verify-melha/scripts/control-melha.mjs cleanup
 ```
 
-Cleanup kills the recorded verification PID and any surviving child processes from that launch, then deletes the isolated temp profile. It retries profile removal if Windows still holds a lock. It never kills the installed `%LOCALAPPDATA%\Melha\limmud.exe` process, and it never kills processes only because they are named `limmud` or `Melha`. Proof artifacts stay in `artifacts/`.
+Cleanup terminates only processes that belong to the recorded isolated run: matching profile path, debug port, or this repository's debug tree, and only when the process started with that run. A reused Windows PID is ignored. It never kills the installed `%LOCALAPPDATA%\Melha\limmud.exe` process or unrelated processes, and it deletes only the `melha-verify-<runId>` directory under the OS temp folder. Proof artifacts stay in `artifacts/`.
 
 ## Helpers
 

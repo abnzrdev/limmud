@@ -1,36 +1,116 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error The helper is plain JavaScript shared with the Node verification harness.
-import { descendantPids, isInstalledMelha } from "../lib/verifyProcess.mjs";
+import { isInstalledMelha, isIsolatedRunRoot, selectOwnedPids } from "../lib/verifyProcess.mjs";
 
-describe("Melha verification process tracking", () => {
-  it("finds surviving children after the recorded Windows launcher PID exits", () => {
+const state = {
+  pid: 20716,
+  pidStartedAtMs: 1_000,
+  startedAt: new Date(1_000).toISOString(),
+  runId: "1798531484446-b0e8c63c",
+  runRoot: "C:\\Users\\abnzr\\AppData\\Local\\Temp\\melha-verify-1798531484446-b0e8c63c",
+  repoRoot: "C:\\Users\\abnzr\\Documents\\Codex\\2026-12-05\\alri\\work\\limmud",
+  cdpPort: 65214,
+};
+
+describe("Melha verification process ownership", () => {
+  it("keeps the debug tree when the recorded launcher PID has exited", () => {
     const processes = [
-      { processId: 28168, parentProcessId: 20716 },
-      { processId: 24832, parentProcessId: 28168 },
-      { processId: 28592, parentProcessId: 23800 },
-      { processId: 23800, parentProcessId: 2000 },
-      { processId: 2000, parentProcessId: 18512 },
-      { processId: 18512, parentProcessId: 24832 },
-      { processId: 21708, parentProcessId: 22192 },
+      {
+        processId: 28168,
+        parentProcessId: 20716,
+        createdAtMs: 1_100,
+        commandLine:
+          "node C:\\Users\\abnzr\\Documents\\Codex\\2026-12-05\\alri\\work\\limmud\\node_modules\\@tauri-apps\\cli\\tauri.js dev",
+        executablePath: "C:\\Program Files\\nodejs\\node.exe",
+      },
+      {
+        processId: 28592,
+        parentProcessId: 28168,
+        createdAtMs: 1_200,
+        commandLine: "target\\debug\\limmud.exe",
+        executablePath:
+          "C:\\Users\\abnzr\\Documents\\Codex\\2026-12-05\\alri\\work\\limmud\\src-tauri\\target\\debug\\limmud.exe",
+      },
+      {
+        processId: 21708,
+        parentProcessId: 22192,
+        createdAtMs: 500,
+        commandLine: '"C:\\Users\\abnzr\\AppData\\Local\\Melha\\limmud.exe"',
+        executablePath: "C:\\Users\\abnzr\\AppData\\Local\\Melha\\limmud.exe",
+      },
     ];
 
-    expect([...descendantPids(20716, processes)].sort((left, right) => left - right)).toEqual([
-      2000, 18512, 23800, 24832, 28168, 28592,
-    ]);
-    expect(descendantPids(20716, processes)).not.toContain(21708);
+    expect(
+      [...selectOwnedPids(state, processes)].sort((left: number, right: number) => left - right),
+    ).toEqual([28168, 28592]);
   });
 
-  it("identifies the installed Melha binary and leaves the debug binary alone", () => {
+  it("ignores a reused launcher PID and its unrelated children", () => {
+    const processes = [
+      {
+        processId: 20716,
+        parentProcessId: 1,
+        createdAtMs: 9_000,
+        commandLine: "notepad.exe",
+        executablePath: "C:\\Windows\\System32\\notepad.exe",
+      },
+      {
+        processId: 30001,
+        parentProcessId: 20716,
+        createdAtMs: 9_100,
+        commandLine: "notepad.exe document.txt",
+        executablePath: "C:\\Windows\\System32\\notepad.exe",
+      },
+      {
+        processId: 28592,
+        parentProcessId: 23800,
+        createdAtMs: 1_200,
+        commandLine:
+          "C:\\Users\\abnzr\\AppData\\Local\\Temp\\melha-verify-1798531484446-b0e8c63c\\profile",
+        executablePath:
+          "C:\\Users\\abnzr\\Documents\\Codex\\2026-12-05\\alri\\work\\limmud\\src-tauri\\target\\debug\\limmud.exe",
+      },
+    ];
+
+    expect(selectOwnedPids(state, processes)).toEqual([28592]);
+  });
+
+  it("never selects the installed Melha process", () => {
     expect(
       isInstalledMelha({
         executablePath: "C:\\Users\\abnzr\\AppData\\Local\\Melha\\limmud.exe",
       }),
     ).toBe(true);
     expect(
-      isInstalledMelha({
-        executablePath:
-          "C:\\Users\\abnzr\\Documents\\Codex\\2026-12-05\\alri\\work\\limmud\\src-tauri\\target\\debug\\limmud.exe",
-      }),
+      selectOwnedPids(state, [
+        {
+          processId: 21708,
+          parentProcessId: 20716,
+          createdAtMs: 1_500,
+          commandLine: '"C:\\Users\\abnzr\\AppData\\Local\\Melha\\limmud.exe"',
+          executablePath: "C:\\Users\\abnzr\\AppData\\Local\\Melha\\limmud.exe",
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("accepts only the isolated verification directory for deletion", () => {
+    const tmp = "C:\\Users\\abnzr\\AppData\\Local\\Temp";
+    expect(isIsolatedRunRoot(state.runRoot, state.runId, tmp)).toBe(true);
+    expect(isIsolatedRunRoot("C:\\Users\\abnzr\\.config\\Limmud", state.runId, tmp)).toBe(false);
+    expect(
+      isIsolatedRunRoot(
+        "C:\\Users\\abnzr\\AppData\\Local\\Temp\\melha-verify-other",
+        state.runId,
+        tmp,
+      ),
+    ).toBe(false);
+    expect(
+      isIsolatedRunRoot(
+        "D:\\Torrents\\Udemy - 100 Days of Code - The Complete Python Pro Bootcamp (8.2025)",
+        state.runId,
+        tmp,
+      ),
     ).toBe(false);
   });
 });
