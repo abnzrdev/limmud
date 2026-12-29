@@ -121,12 +121,33 @@ await withPage(async (cdp, state) => {
       }, 50);
     })`);
     assert.equal(ready, true);
-    assert.equal(
-      await cdp.evaluate(
-        `document.fonts.load('700 24px "Melha Inter"').then(fonts => fonts.length === 1)`,
-      ),
-      true,
-    );
+    if (process.argv.includes("--local-fonts")) {
+      assert.equal(
+        await cdp.evaluate(`Promise.all([
+          document.fonts.load('500 24px "Trench Slab"'),
+          document.fonts.load('400 14px "General Sans"'),
+        ]).then(families => families.every(fonts => fonts.length > 0))`),
+        true,
+      );
+      await cdp.send("DOM.enable");
+      await cdp.send("CSS.enable");
+      const { root } = await cdp.send("DOM.getDocument");
+      for (const [selector, family] of [
+        [".home-dashboard h1", "Trench Slab"],
+        [".home-heatmap-description", "General Sans"],
+        [".home-primary", "General Sans"],
+      ]) {
+        const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+        assert.ok(
+          fonts.some(
+            (font) => font.isCustomFont && font.familyName.includes(family) && font.glyphCount > 0,
+          ),
+          `${selector} should render in ${family}`,
+        );
+      }
+    }
+    await cdp.evaluate("document.fonts.ready.then(() => true)");
     const palettes = await cdp.evaluate(
       `[...document.querySelectorAll('input[name="limmud-palette"]')].map(input => input.getAttribute("aria-label"))`,
     );

@@ -1,12 +1,5 @@
 @use "../../styles/abstracts/tokens" as t;
 
-@font-face {
-  font-family: "Melha Inter";
-  src: url("../../assets/fonts/Inter-Latin.woff2") format("woff2");
-  font-weight: t.$weight-regular t.$weight-800;
-  font-display: swap;
-}
-
 .home-dashboard {
   display: grid;
   grid-template-columns: minmax(0, t.$fraction-1fr);
@@ -15,7 +8,6 @@
   overflow-y: auto;
   padding: t.$space-4 t.$space-8;
   color: var(--app-copy);
-  font-family: "Melha Inter", "Segoe UI Variable", t.$font-ui;
   line-height: t.$leading-1-25;
   container-type: inline-size;
 }
@@ -39,13 +31,13 @@
 }
 .home-dashboard h1 {
   font-size: t.$font-timer;
-  font-weight: t.$weight-800;
+  font-weight: t.$weight-medium;
   letter-spacing: t.$tracking-negative-0-02em;
   line-height: t.$leading-1-1;
 }
 .home-dashboard h2 {
   font-size: t.$font-title;
-  font-weight: t.$weight-700;
+  font-weight: t.$weight-medium;
   letter-spacing: t.$tracking-negative-0-02em;
 }
 .home-dashboard-header p,
