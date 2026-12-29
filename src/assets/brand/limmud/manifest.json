@@ -1,10 +1,11 @@
 {
   "brand": "Melha",
-  "source_zip": "/home/abnzr/Downloads/limmud.zip",
-  "source_zip_sha256": "b86b6632d8c194faa82b09e79ce292be218cdc71a0f9a373607aeb99ba223f93",
+  "source_zip": "melha-desktop-assets.zip",
+  "source_zip_sha256": "948d35e955a9108cd3d55f1c266c2918de115465546cd9e603c8e7fa903e2a6a",
   "app_icon_source": "app-icon-source.png",
   "files": [
     "app-icon-source.png",
+    "learning-spark.png",
     "logo-blue-accent.png",
     "logo-book-focus.png",
     "logo-deep-navy.png",

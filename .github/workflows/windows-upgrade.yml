@@ -1,0 +1,94 @@
+name: Windows installer upgrade
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-upgrade.yml
+      - src-tauri/tauri.conf.json
+      - src-tauri/icons/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TARGET_DIR: ${{ runner.temp }}/melha-target
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build 0.1.0 installer
+        shell: pwsh
+        run: |
+          $previous = Join-Path $env:RUNNER_TEMP 'melha-previous'
+          git worktree add --detach $previous ce6a072014c85b7ef803e5b7574c7a077f429807
+          Push-Location $previous
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --bundles nsis
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Build current installers
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --bundles nsis,msi
+      - name: Install and upgrade with synthetic study data
+        shell: pwsh
+        run: |
+          $bundles = Join-Path $env:CARGO_TARGET_DIR 'release/bundle/nsis'
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $install = Join-Path $env:LOCALAPPDATA 'Melha'
+          if (Test-Path $install) { throw 'Expected a fresh runner.' }
+
+          function Install-Melha($expectedVersion) {
+            $setup = @(Get-ChildItem -LiteralPath $bundles -Filter "*_${expectedVersion}_*-setup.exe")
+            if ($setup.Count -ne 1) { throw "Expected one installer for $expectedVersion." }
+            $result = Start-Process -FilePath $setup[0].FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+            if ($result.ExitCode -ne 0) { throw "Installer exited $($result.ExitCode)." }
+            $actual = (Get-Item -LiteralPath (Join-Path $install 'limmud.exe')).VersionInfo.ProductVersion
+            if ($actual -ne $expectedVersion) { throw "Installed version $actual, expected $expectedVersion." }
+          }
+
+          Install-Melha '0.1.0'
+          $config = Join-Path $env:USERPROFILE '.config/Limmud'
+          $course = Join-Path $env:USERPROFILE 'Melha Verify Course'
+          $progress = Join-Path $course '.learningappoffline'
+          New-Item -ItemType Directory -Path $config, $progress | Out-Null
+          $files = @{
+            (Join-Path $config 'config.json') = (@{ theme = 'light'; lastOpenedCourse = $course } | ConvertTo-Json)
+            (Join-Path $progress 'progress.json') = '{"completedLessons":"[]"}'
+            (Join-Path $course 'Intro.notes.md') = '# Synthetic study note'
+          }
+          $hashes = @{}
+          foreach ($file in $files.Keys) {
+            Set-Content -LiteralPath $file -Value $files[$file]
+            $hashes[$file] = (Get-FileHash -LiteralPath $file).Hash
+          }
+
+          Install-Melha $version
+          foreach ($file in $files.Keys) {
+            if ((Get-FileHash -LiteralPath $file).Hash -ne $hashes[$file]) {
+              throw "Upgrade modified synthetic data in $file."
+            }
+          }
+
+          $uninstall = Join-Path $install 'uninstall.exe'
+          if (-not (Test-Path -LiteralPath $uninstall)) { throw 'Missing uninstaller.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: melha-windows-installers
+          path: |
+            ${{ env.CARGO_TARGET_DIR }}/release/bundle/nsis/*_1.0.0_*-setup.exe
+            ${{ env.CARGO_TARGET_DIR }}/release/bundle/msi/*.msi
+          if-no-files-found: error

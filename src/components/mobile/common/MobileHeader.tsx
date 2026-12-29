@@ -1,5 +1,5 @@
 import { ChevronLeft } from "lucide-react";
-import brandMark from "../../../assets/brand/limmud/logo-book-focus.png";
+import brandMark from "../../../assets/brand/limmud/learning-spark.png";
 
 export function MobileHeader({ onHome, compact = false }: { onHome?: () => void; compact?: boolean }) {
   return <header className={`m-header${compact ? " m-header--compact" : ""}`}>
