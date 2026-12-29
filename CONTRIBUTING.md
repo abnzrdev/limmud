@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for considering a contribution to Limmud.
+Thanks for considering a contribution to Melha.
 
 ## Before opening a change
 

@@ -46,7 +46,7 @@ fn run_desktop() {
     let terminal_state = terminal::TerminalState::default();
     let cleanup_state = terminal_state.clone();
     tauri::Builder::default()
-        // Limmud debug DevTools
+        // Melha debug DevTools
         .setup(|app| {
             #[cfg(debug_assertions)]
             {
