@@ -5,7 +5,10 @@ import path from "node:path";
 import { withPage } from "./control-melha.mjs";
 import { isIsolatedRunRoot } from "../../../../src/lib/verifyProcess.mjs";
 
-const out = new URL("../artifacts/home-appearance/", import.meta.url);
+const out = new URL(
+  process.argv.includes("--before") ? "../artifacts/home-before/" : "../artifacts/home-appearance/",
+  import.meta.url,
+);
 fs.mkdirSync(out, { recursive: true });
 const fixedTime = "2026-12-29T15:43:00.000Z";
 const fixtureDay = fixedTime.slice(0, 10);
@@ -133,7 +136,7 @@ await withPage(async (cdp, state) => {
       await cdp.send("CSS.enable");
       const { root } = await cdp.send("DOM.getDocument");
       for (const [selector, family] of [
-        [".home-dashboard h1", "Trench Slab"],
+        [".home-dashboard h1", process.argv.includes("--before") ? "Trench Slab" : "General Sans"],
         [".home-heatmap-description", "General Sans"],
         [".home-primary", "General Sans"],
       ]) {
@@ -169,6 +172,7 @@ await withPage(async (cdp, state) => {
       [1100, 720],
       [1280, 800],
       [1440, 900],
+      [1650, 928],
       [1920, 1080],
     ]) {
       await metrics(width, height);
@@ -194,7 +198,20 @@ await withPage(async (cdp, state) => {
         const vertical = home.scrollHeight - home.clientHeight;
         titles.forEach((node, index) => { node.textContent = saved[index]; });
         const swatches = [...home.querySelectorAll(".home-heatmap-legend .home-heat-cell")].map(node => getComputedStyle(node).backgroundColor);
-        return { viewport: [innerWidth, innerHeight], horizontal, vertical, boxes, titlesFit, swatches, yearTextOffset: Math.abs(labelStart - valueStart) };
+        const style = (selector) => getComputedStyle(home.querySelector(selector));
+        const typography = Object.fromEntries(["h1", ".home-heatmap h2", ".home-heatmap-description"].map(selector => {
+          const css = style(selector);
+          return [selector, { family: css.fontFamily, size: css.fontSize, weight: css.fontWeight, lineHeight: css.lineHeight }];
+        }));
+        const spacing = {
+          padding: getComputedStyle(home).padding,
+          sectionGap: getComputedStyle(home).rowGap,
+          panelPadding: style(".home-heatmap").padding,
+          rowHeight: section(".home-activity li button").height,
+          heatmapHeadingTop: section(".home-heatmap h2").y,
+          goalHeadingTop: section(".home-goal h2").y,
+        };
+        return { viewport: [innerWidth, innerHeight], horizontal, vertical, boxes, typography, spacing, titlesFit, swatches, yearTextOffset: Math.abs(labelStart - valueStart) };
       })()`);
       results.push(geometry);
       assert.deepEqual(geometry.viewport, [width, height]);
@@ -202,6 +219,12 @@ await withPage(async (cdp, state) => {
       assert.equal(geometry.vertical, 0, JSON.stringify(geometry));
       assert.equal(geometry.titlesFit, true);
       assert.ok(geometry.yearTextOffset <= 1, JSON.stringify(geometry));
+      if (!process.argv.includes("--before")) {
+        assert.ok(
+          Math.abs(geometry.spacing.heatmapHeadingTop - geometry.spacing.goalHeadingTop) <= 1,
+          JSON.stringify(geometry.spacing),
+        );
+      }
       assert.equal(new Set(geometry.swatches).size, 5);
       await capture(`forest-light-${width}x${height}`);
     }

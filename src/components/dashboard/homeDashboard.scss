@@ -1,14 +1,24 @@
 @use "../../styles/abstracts/tokens" as t;
 
+@font-face {
+  font-family: "Geist";
+  src: url("../../assets/fonts/Geist-Latin.woff2") format("woff2");
+  font-weight: t.$weight-regular t.$weight-800;
+  font-display: swap;
+}
+
 .home-dashboard {
+  --home-panel-inset: #{t.$space-2};
+  --home-font: "General Sans", "Geist", ui-sans-serif, system-ui, sans-serif;
   display: grid;
   grid-template-columns: minmax(0, t.$fraction-1fr);
   align-content: start;
   height: 100%;
   overflow-y: auto;
-  padding: t.$space-4 t.$space-8;
+  padding: t.$space-4 clamp(t.$space-4, 4%, t.$space-8);
   color: var(--app-copy);
-  line-height: t.$leading-1-25;
+  font-family: var(--home-font);
+  line-height: t.$leading-1-3;
   container-type: inline-size;
 }
 .home-dashboard-header,
@@ -28,16 +38,17 @@
 .home-dashboard h2 {
   margin: 0;
   color: var(--app-copy);
+  font-family: var(--home-font);
 }
 .home-dashboard h1 {
   font-size: t.$font-timer;
-  font-weight: t.$weight-medium;
+  font-weight: t.$weight-700;
   letter-spacing: t.$tracking-negative-0-02em;
   line-height: t.$leading-1-1;
 }
 .home-dashboard h2 {
   font-size: t.$font-title;
-  font-weight: t.$weight-medium;
+  font-weight: t.$weight-semibold;
   letter-spacing: t.$tracking-negative-0-02em;
 }
 .home-dashboard-header p,
@@ -125,6 +136,7 @@
   min-width: 0;
 }
 .home-continue-copy small {
+  margin-top: t.$space-1;
   font-size: t.$font-body;
 }
 .home-course-progress {
@@ -191,6 +203,7 @@
 }
 .home-stats strong {
   font-size: t.$font-px-28;
+  font-weight: t.$weight-700;
   font-variant-numeric: tabular-nums;
   color: var(--app-copy);
 }
@@ -203,9 +216,10 @@
 }
 .home-goal {
   min-width: 0;
+  padding-block-start: calc(var(--home-panel-inset) + t.$size-1px);
 }
 .home-heatmap {
-  padding: t.$space-2 t.$space-3;
+  padding: var(--home-panel-inset) t.$space-3;
   border: t.$size-1px solid var(--app-border);
 }
 .home-heatmap-grid {
@@ -299,6 +313,7 @@
 .home-goal-value strong {
   display: block;
   font-size: t.$font-px-28;
+  font-weight: t.$weight-700;
 }
 .home-goal-value button {
   display: flex;
@@ -320,7 +335,10 @@
 }
 .home-activity li button {
   display: grid;
-  grid-template-columns: auto minmax(0, t.$fraction-1fr) auto;
+  grid-template-columns: auto minmax(0, t.$fraction-1fr) minmax(
+      max-content,
+      t.$home-activity-time-width
+    );
   align-items: center;
   gap: t.$space-3;
   width: 100%;
@@ -345,6 +363,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: t.$weight-semibold;
 }
 .home-activity small {
   font-size: t.$font-small;
@@ -353,8 +372,9 @@
   flex-shrink: 0;
 }
 .home-activity time {
-  flex-shrink: 0;
+  justify-self: end;
   font-size: t.$font-small;
+  font-variant-numeric: tabular-nums;
 }
 .home-activity-toggle {
   border: 0;
@@ -412,20 +432,56 @@
     padding-block: t.$space-4;
   }
   .home-activity li button {
-    min-height: t.$space-12;
+    min-height: t.$size-44px;
   }
   .home-activity .home-activity-expanded {
     max-block-size: t.$home-activity-limit-roomy;
   }
 }
+@media (min-height: t.$breakpoint-920) {
+  .home-dashboard {
+    --home-panel-inset: #{t.$space-3};
+  }
+  .home-continue {
+    padding: t.$space-5 t.$space-6;
+    gap: t.$space-3 t.$space-4;
+  }
+  .home-course-progress,
+  .home-heatmap-description {
+    margin-top: t.$space-2;
+  }
+  .home-stats {
+    padding-block: t.$space-5;
+  }
+  .home-heatmap {
+    padding-inline: t.$space-4;
+  }
+  .home-heatmap-grid {
+    margin: t.$space-4 0 t.$space-3;
+  }
+  .home-goal .home-progress {
+    margin: t.$space-5 0 t.$space-6;
+  }
+}
 @media (min-height: t.$breakpoint-1000) {
   .home-dashboard {
-    row-gap: t.$space-4;
+    --home-panel-inset: #{t.$space-4};
+
+    padding-block: t.$space-8;
+    row-gap: t.$space-6;
   }
   .home-continue,
-  .home-stats,
-  .home-insights {
+  .home-stats {
     padding-block: t.$space-6;
+  }
+  .home-insights {
+    padding-block: t.$space-4;
+  }
+  .home-heatmap {
+    padding-inline: t.$space-5;
+  }
+  .home-activity li button {
+    min-height: t.$space-12;
   }
 }
 @media (max-height: t.$breakpoint-760) {
