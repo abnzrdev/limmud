@@ -82,6 +82,16 @@ it("keeps one navigation rail and a mounted workspace across Home, with in-app d
   expect(screen.getByRole("dialog", { name: "AI chat" })).toBeVisible();
 });
 
+it("closes the More menu after an outside click", () => {
+  render(<DesktopAppShell />);
+  const more = screen.getByLabelText("More").closest("details");
+  fireEvent.click(screen.getByLabelText("More"));
+  expect(more).toHaveAttribute("open");
+  expect(screen.getByRole("link", { name: "Source code" })).toBeVisible();
+  fireEvent.pointerDown(screen.getByRole("heading", { name: "Your courses" }));
+  expect(more).not.toHaveAttribute("open");
+});
+
 it("closes course actions with Escape and returns keyboard focus to the trigger", () => {
   render(<DesktopAppShell />);
   const trigger = screen.getByRole("button", { name: "Course actions for Course A" });

@@ -12,7 +12,7 @@ import {
   Search,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AppModel } from "../../hooks/useAppModel";
 import { isTauriRuntime } from "../../lib/tauri";
 import { AppearanceControl } from "../common/AppearanceControl";
@@ -48,7 +48,16 @@ export function DesktopChrome({
   zen: boolean;
 }) {
   const [error, setError] = useState("");
+  const moreMenu = useRef<HTMLDetailsElement>(null);
   const sourceUrl = "https://github.com/abnzrdev/limmud";
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (moreMenu.current && !moreMenu.current.contains(event.target as Node))
+        moreMenu.current.open = false;
+    };
+    window.addEventListener("pointerdown", closeOutside);
+    return () => window.removeEventListener("pointerdown", closeOutside);
+  }, []);
   const exportProgress = () => {
     const contents = JSON.stringify(
       {
@@ -140,6 +149,7 @@ export function DesktopChrome({
         </button>
         <details
           className="rail-more"
+          ref={moreMenu}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.currentTarget.open = false;
@@ -156,6 +166,7 @@ export function DesktopChrome({
               target="_blank"
               rel="noreferrer"
               onClick={(event) => {
+                if (moreMenu.current) moreMenu.current.open = false;
                 if (!isTauriRuntime()) return;
                 event.preventDefault();
                 void openUrl(sourceUrl).catch((reason) => setError(String(reason)));
@@ -164,7 +175,14 @@ export function DesktopChrome({
               <Github aria-hidden="true" />
               Source code
             </a>
-            <button type="button" onClick={exportProgress} disabled={!model.currentCourseRoot}>
+            <button
+              type="button"
+              onClick={() => {
+                if (moreMenu.current) moreMenu.current.open = false;
+                exportProgress();
+              }}
+              disabled={!model.currentCourseRoot}
+            >
               <Download aria-hidden="true" />
               Export study progress
             </button>
