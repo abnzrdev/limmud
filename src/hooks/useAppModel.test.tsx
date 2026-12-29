@@ -701,34 +701,78 @@ describe("useAppModel auto advance", () => {
     writeCourseState.mockClear();
 
     const completed: number[] = [];
-    let releaseOlder: (() => void) | undefined;
-    const olderGate = new Promise<void>((resolve) => {
-      releaseOlder = resolve;
-    });
+    const firstWriteStarted = deferred();
+    const releaseFirstWrite = deferred();
     writeCourseState.mockImplementation(async (_root, state) => {
       const seconds = JSON.parse(String(state.studyStats ?? "{}")).todaySeconds ?? 0;
       if (seconds === 1) {
-        await olderGate;
+        firstWriteStarted.resolve();
+        await releaseFirstWrite.promise;
       }
       completed.push(seconds);
     });
 
     act(() => result.current.recordStudySeconds("video", 1));
     const firstFlush = result.current.flushCourseState();
-    await waitFor(() => expect(writeCourseState).toHaveBeenCalled());
+    await firstWriteStarted.promise;
 
     act(() => result.current.recordStudySeconds("video", 1));
     const secondFlush = result.current.flushCourseState();
-    await Promise.resolve();
-    await Promise.resolve();
 
-    releaseOlder?.();
+    releaseFirstWrite.resolve();
     await act(async () => {
       await firstFlush;
       await secondFlush;
     });
 
     expect(completed.at(-1)).toBe(2);
+  });
+
+  it("writes a delayed snapshot to the course that produced it", async () => {
+    chooseCoursePath.mockResolvedValueOnce("/tmp/course").mockResolvedValueOnce("/tmp/next");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    writeCourseState.mockClear();
+
+    const writes: Array<{ root: string; seconds: number }> = [];
+    const firstWriteStarted = deferred();
+    const releaseFirstWrite = deferred();
+    writeCourseState.mockImplementation(async (root, state) => {
+      const seconds = JSON.parse(String(state.studyStats ?? "{}")).todaySeconds ?? 0;
+      if (root === "/tmp/course" && seconds === 1) {
+        firstWriteStarted.resolve();
+        await releaseFirstWrite.promise;
+      }
+      writes.push({ root: String(root), seconds });
+    });
+
+    act(() => result.current.recordStudySeconds("video", 1));
+    const firstFlush = result.current.flushCourseState();
+    await firstWriteStarted.promise;
+
+    let openNext: Promise<boolean> | undefined;
+    act(() => {
+      openNext = result.current.openCourse();
+    });
+    releaseFirstWrite.resolve();
+    await act(async () => {
+      await firstFlush;
+      await openNext;
+    });
+
+    act(() => result.current.recordStudySeconds("video", 1));
+    await act(async () => result.current.flushCourseState());
+
+    expect(writes.filter((write) => write.root === "/tmp/course").at(-1)).toEqual({
+      root: "/tmp/course",
+      seconds: 1,
+    });
+    expect(writes.some((write) => write.root === "/tmp/next")).toBe(true);
+    expect(
+      writes.every((write) => write.root === "/tmp/course" || write.root === "/tmp/next"),
+    ).toBe(true);
   });
 
   it("ignores a late watch update from the previous course", async () => {
@@ -799,6 +843,14 @@ describe("useAppModel auto advance", () => {
     expect(result.current.noteBody).toBe("");
   });
 });
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((next) => {
+    resolve = next;
+  });
+  return { promise, resolve };
+}
 
 function courseEntries() {
   return [
