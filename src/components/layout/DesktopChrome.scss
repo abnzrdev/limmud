@@ -225,7 +225,7 @@
   align-items: center;
   justify-content: space-between;
   gap: t.$space-4;
-  padding: t.$space-5 t.$space-8;
+  padding: var(--app-spacing-section) var(--app-spacing-page);
   h1 {
     margin: 0;
     font-size: t.$font-title;
@@ -242,7 +242,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 t.$space-8 t.$space-8;
+  padding: 0 var(--app-spacing-page) var(--app-spacing-page);
 }
 .library-section-tabs {
   display: flex;
@@ -572,7 +572,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: t.$space-3 t.$space-4;
+  padding: var(--app-spacing-related) var(--app-spacing-panel);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -603,9 +603,6 @@
   color: var(--app-muted);
 }
 
-.study-stage .workspace-pane {
-  padding: t.$space-1 t.$space-3;
-}
 .lesson-tags {
   display: inline-flex;
   gap: t.$space-1;
@@ -701,7 +698,7 @@
 .docked-panel {
   display: flex;
   flex-direction: column;
-  gap: t.$space-1;
+  gap: var(--app-spacing-related);
   > :last-child {
     flex: 1;
     min-height: 0;
@@ -948,7 +945,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: t.$space-3;
+  padding: var(--app-spacing-panel);
   border-left: t.$size-1px solid var(--app-border);
   header {
     display: flex;
@@ -1076,7 +1073,7 @@
   }
 }
 .study-dialog-description {
-  margin: t.$space-2 0 t.$space-4;
+  margin: var(--app-spacing-related) 0 var(--app-spacing-section);
   color: var(--app-muted);
   font-size: t.$font-small;
 }

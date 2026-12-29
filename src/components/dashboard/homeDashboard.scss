@@ -15,7 +15,7 @@
   align-content: start;
   height: 100%;
   overflow-y: auto;
-  padding: t.$space-4 clamp(t.$space-4, 4%, t.$space-8);
+  padding: var(--app-spacing-panel) var(--app-spacing-page);
   color: var(--app-copy);
   font-family: var(--home-font);
   line-height: t.$leading-1-3;
