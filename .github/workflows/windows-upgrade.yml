@@ -15,8 +15,6 @@ jobs:
   upgrade:
     runs-on: windows-latest
     timeout-minutes: 45
-    env:
-      CARGO_TARGET_DIR: ${{ runner.temp }}/melha-target
     steps:
       - uses: actions/checkout@v6
         with:
@@ -26,6 +24,10 @@ jobs:
           node-version: 24
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      - name: Set shared Cargo target
+        shell: pwsh
+        run: |
+          "CARGO_TARGET_DIR=$env:RUNNER_TEMP/melha-target" >> $env:GITHUB_ENV
       - name: Build 0.1.0 installer
         shell: pwsh
         run: |
