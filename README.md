@@ -1,8 +1,8 @@
-# Limmud
+# Melha
 
 **A focused, local-first desktop and Android workspace for studying offline course material.**
 
-Online course platforms are useful for distribution, but their feeds, recommendations, notifications, and browser distractions can make focused study harder. Limmud brings downloaded course material into one desktop workspace so learners can watch lessons, take notes, track progress, and use study tools without sending their course data to a cloud service.
+Online course platforms are useful for distribution, but their feeds, recommendations, notifications, and browser distractions can make focused study harder. Melha brings downloaded course material into one desktop workspace so learners can watch lessons, take notes, track progress, and use study tools without sending their course data to a cloud service.
 
 > Project status: active, early-stage development (`0.1.0`). Desktop and Android development builds support the core workflow; signed releases are not available yet.
 
@@ -24,14 +24,9 @@ Online course platforms are useful for distribution, but their feeds, recommenda
 
 ## Screenshots
 
-Screenshots are being prepared for the first public release. Place reviewed images in [`docs/screenshots/`](docs/screenshots/) using the filenames documented there.
-
-<!-- Replace this comment with the images after checking that they contain no usernames, local paths, private course names, emails, or licensed course content.
-![Main workspace](docs/screenshots/main-workspace.png)
+![Home library](docs/screenshots/home.png)
 ![Course lesson view](docs/screenshots/course-lesson-view.png)
-![Notes and todos](docs/screenshots/notes-todos.png)
-![Video progress](docs/screenshots/video-progress.png)
--->
+![Notes beside the lesson](docs/screenshots/notes-todos.png)
 
 ## How it works
 
@@ -87,7 +82,7 @@ distribution). WSL must already be set up; the app reports missing setup and doe
 not install WSL or a distribution. Its launch uses `wsl --cd` with the course path.
 On Linux/macOS, use Default shell (`SHELL`, falling back to `/bin/bash`).
 
-Limmud locates `Git/bin/bash.exe` under `ProgramFiles`, `ProgramFiles(x86)`, then
+Melha locates `Git/bin/bash.exe` under `ProgramFiles`, `ProgramFiles(x86)`, then
 `LOCALAPPDATA`, in that order. Custom installation locations are not detected.
 Choose **Terminal**, then **Start Terminal**. It opens interactive login Bash in
 the selected course folder, with Git's Unix tools available. A missing installation
@@ -184,7 +179,7 @@ Android architecture, development builds, data behavior, and release limitations
 
 ## Data and privacy
 
-Limmud is local-first:
+Melha is local-first:
 
 - It has no required account, analytics service, telemetry endpoint, or cloud database.
 - Course state is stored inside the selected course folder.

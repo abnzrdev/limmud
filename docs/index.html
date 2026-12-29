@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Limmud is a local-first offline study workspace for video lessons, Markdown notes, progress, an embedded terminal and an optional dictionary.">
+<meta name="description" content="Melha is a local-first offline study workspace for video lessons, Markdown notes, progress, an embedded terminal and an optional dictionary.">
 <meta name="theme-color" content="#f4f7fc">
-<meta property="og:title" content="Limmud — Your courses. Your space.">
-<meta property="og:description" content="Limmud is a local-first offline study workspace for video lessons, Markdown notes, progress, an embedded terminal and an optional dictionary.">
+<meta property="og:title" content="Melha — Your courses. Your space.">
+<meta property="og:description" content="Melha is a local-first offline study workspace for video lessons, Markdown notes, progress, an embedded terminal and an optional dictionary.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://abnzrdev.github.io/limmud/">
-<title>Limmud — Your courses. Your space.</title>
+<title>Melha — Your courses. Your space.</title>
 <style>
 :root{--ink:#1c2c30;--muted:#647370;--line:#dae5df;--cream:#f7f9f5;--accent:#3c8f72;--surface:white;--shadow:0 24px 72px rgba(20,40,35,.09);font-synthesis:none}
 *{box-sizing:border-box}
@@ -82,7 +82,7 @@ h1{font-size:clamp(49px,6.2vw,77px);line-height:1.02;letter-spacing:-.073em;marg
 <body>
 <div class="container">
 <nav class="site-nav" aria-label="Main navigation">
-  <a href="#top" class="brand" aria-label="Limmud home"><span class="mark" aria-hidden="true">▦</span>Limmud</a>
+  <a href="#top" class="brand" aria-label="Melha home"><span class="mark" aria-hidden="true">▦</span>Melha</a>
   <div class="nav-links"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a class="nav-pill" href="https://github.com/abnzrdev/limmud" target="_blank" rel="noopener noreferrer">View source ↗</a></div>
 </nav>
 <main id="top">
@@ -95,8 +95,8 @@ h1{font-size:clamp(49px,6.2vw,77px);line-height:1.02;letter-spacing:-.073em;marg
     <p class="hero-note">Open source · Local-first · No account required</p>
   </div>
   <div class="showcase">
-    <div class="preview" role="img" aria-label="Illustrative Limmud interface layout, not a screenshot of the running application"><div class="desktop-preview">
-    <div class="desktop-title"><span class="window-dot" aria-hidden="true"></span><span class="window-dot" aria-hidden="true"></span><span class="window-dot" aria-hidden="true"></span><span class="window-title">Limmud — your study space</span></div>
+    <div class="preview" role="img" aria-label="Illustrative Melha interface layout, not a screenshot of the running application"><div class="desktop-preview">
+    <div class="desktop-title"><span class="window-dot" aria-hidden="true"></span><span class="window-dot" aria-hidden="true"></span><span class="window-dot" aria-hidden="true"></span><span class="window-title">Melha — your study space</span></div>
     <div class="desktop-body"><aside class="coursebar"><div class="panel-overline">YOUR COURSES</div><div class="course-name"><span class="course-ico">▦</span> Programming</div><div class="course-item active">▶ 01 · Introduction</div><div class="course-item">◦ 02 · Variables</div><div class="course-item">◦ 03 · Functions</div><div class="course-item">◦ 04 · Practice</div><div class="course-divider"></div><div class="panel-overline">STUDY TOOLS</div><div class="course-item">⌁ Notes</div><div class="course-item">⌘ Terminal</div></aside>
     <main class="workspace"><div class="video-surface"><div class="video-play">▶</div><div class="video-footer">00:24 / 12:40 <span>▰ ▰ ▱</span></div></div><div class="lesson-name">Introduction to Programming</div><div class="lesson-caption">Offline course · Lesson 01 of 04</div><div class="note-box"><div class="note-title">NOTES <span>Saved locally ✓</span></div><p># Key ideas</p><p>Organize lessons, keep context, and continue where you left off.</p></div></main></div>
     <div class="desktop-status">●&nbsp; Offline workspace <span>Study progress stays on your device</span></div>
@@ -110,14 +110,14 @@ h1{font-size:clamp(49px,6.2vw,77px);line-height:1.02;letter-spacing:-.073em;marg
 </section>
 <section class="section" id="how-it-works">
   <div class="section-head"><div><div class="eyebrow">THE WORKFLOW</div><h2>Three steps, one clear experience.</h2></div></div>
-  <div class="steps"><article class="step"><h3>Choose a folder</h3><p>Point Limmud to your locally stored course lessons.</p></article><article class="step"><h3>Learn in one place</h3><p>Watch, write Markdown notes, use the terminal, and track progress.</p></article><article class="step"><h3>Come back without losing context</h3><p>Limmud saves lesson state beside your local course files.</p></article></div>
+  <div class="steps"><article class="step"><h3>Choose a folder</h3><p>Point Melha to your locally stored course lessons.</p></article><article class="step"><h3>Learn in one place</h3><p>Watch, write Markdown notes, use the terminal, and track progress.</p></article><article class="step"><h3>Come back without losing context</h3><p>Melha saves lesson state beside your local course files.</p></article></div>
 </section>
 <section class="section" id="technical">
-  <div class="detail"><div><div class="eyebrow">UNDER THE HOOD</div><h3>Your courses stay on your computer.</h3><p>Limmud uses Tauri 2 and Rust for local filesystem access, with a React/TypeScript workspace for video, notes and tools. It has no required hosted backend, user account, or analytics collection.</p><p><strong>Development builds, not an app store release.</strong> Limmud v0.1.0 is early-stage. Its core desktop and Android development workflows are documented and testable, but signed installers are not yet published. Check the repository for setup steps and development status.</p></div><div><div class="eyebrow" style="margin-bottom:20px">TECHNOLOGIES</div><div class="stack"><span class="chip">Tauri 2</span><span class="chip">Rust</span><span class="chip">React 19</span><span class="chip">TypeScript</span><span class="chip">SQLite / FTS5</span><span class="chip">Vitest</span><span class="chip">Desktop + Android dev</span></div></div></div>
+  <div class="detail"><div><div class="eyebrow">UNDER THE HOOD</div><h3>Your courses stay on your computer.</h3><p>Melha uses Tauri 2 and Rust for local filesystem access, with a React/TypeScript workspace for video, notes and tools. It has no required hosted backend, user account, or analytics collection.</p><p><strong>Development builds, not an app store release.</strong> Melha v0.1.0 is early-stage. Its core desktop and Android development workflows are documented and testable, but signed installers are not yet published. Check the repository for setup steps and development status.</p></div><div><div class="eyebrow" style="margin-bottom:20px">TECHNOLOGIES</div><div class="stack"><span class="chip">Tauri 2</span><span class="chip">Rust</span><span class="chip">React 19</span><span class="chip">TypeScript</span><span class="chip">SQLite / FTS5</span><span class="chip">Vitest</span><span class="chip">Desktop + Android dev</span></div></div></div>
 </section>
 <section class="cta-band"><div><div class="eyebrow" style="color:#a9d3bf">OPEN SOURCE</div><h2>Curious how it's built?</h2><p>Browse the code, run a development build, or open an issue on GitHub.</p></div><a href="https://github.com/abnzrdev/limmud" class="button" target="_blank" rel="noopener noreferrer">Visit repository ↗</a></section>
 </main>
-<footer class="footer"><span>© 2026 Abenezer Alemayehu · Limmud is open source under the MIT License.</span><span><a href="https://github.com/abnzrdev/limmud">GitHub</a> &nbsp;·&nbsp; <a href="https://github.com/abnzrdev/barii">Also see Barii</a></span></footer>
+<footer class="footer"><span>© 2026 Abenezer Alemayehu · Melha is open source under the MIT License.</span><span><a href="https://github.com/abnzrdev/limmud">GitHub</a> &nbsp;·&nbsp; <a href="https://github.com/abnzrdev/barii">Also see Barii</a></span></footer>
 </div>
 </body>
 </html>
