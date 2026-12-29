@@ -1,5 +1,3 @@
-import path from "node:path";
-
 function normalize(value) {
   return String(value || "")
     .replace(/\//g, "\\")
@@ -43,13 +41,20 @@ export function isInstalledMelha(proc) {
   return normalize(processText(proc)).includes("\\appdata\\local\\melha\\limmud.exe");
 }
 
+function normalizePath(value) {
+  return String(value || "")
+    .replace(/\//g, "\\")
+    .replace(/\\+$/g, "")
+    .toLowerCase();
+}
+
 export function isIsolatedRunRoot(runRoot, runId, tmpDir) {
   if (!runRoot || !runId || !tmpDir) return false;
-  const resolved = path.resolve(runRoot);
-  const tmp = path.resolve(tmpDir);
-  const prefix = tmp.endsWith(path.sep) ? tmp : `${tmp}${path.sep}`;
-  if (!normalize(resolved).startsWith(normalize(prefix))) return false;
-  return path.basename(resolved) === `melha-verify-${runId}`;
+  const resolved = normalizePath(runRoot);
+  const tmp = normalizePath(tmpDir);
+  if (!resolved || !tmp || resolved.includes("\\..\\") || resolved.endsWith("\\..")) return false;
+  if (!resolved.startsWith(`${tmp}\\`)) return false;
+  return resolved.split("\\").pop() === `melha-verify-${String(runId).toLowerCase()}`;
 }
 
 export function processBelongsToRun(proc, state) {

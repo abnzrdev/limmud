@@ -112,5 +112,10 @@ describe("Melha verification process ownership", () => {
         tmp,
       ),
     ).toBe(false);
+    expect(isIsolatedRunRoot(`/tmp/melha-verify-${state.runId}`, state.runId, "/tmp")).toBe(true);
+    expect(isIsolatedRunRoot("/tmp/melha-verify-other", state.runId, "/tmp")).toBe(false);
+    expect(isIsolatedRunRoot(`/tmp/../home/melha-verify-${state.runId}`, state.runId, "/tmp")).toBe(
+      false,
+    );
   });
 });
