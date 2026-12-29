@@ -2,10 +2,12 @@ import {
   Bookmark,
   BookOpen,
   CircleCheck,
+  Clock3,
   Flame,
   FolderOpen,
   NotebookPen,
   Play,
+  Target,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { AppModel, DashboardCourse } from "../../hooks/useAppModel";
@@ -149,123 +151,134 @@ export function HomeDashboard({
           <span>{streak === 1 ? "day streak" : "day streak"}</span>
         </div>
         <div>
+          <Clock3 aria-hidden="true" />
           <strong>{formatMinutes(goal.studiedSeconds)}</strong>
           <span>studied today</span>
         </div>
         <div>
+          <CircleCheck aria-hidden="true" />
           <strong>{completedLessons}</strong>
           <span>{completedLessons === 1 ? "lesson completed" : "lessons completed"}</span>
         </div>
       </section>
 
-      <section className="home-heatmap" aria-label="Annual study activity">
-        <div className="home-section-heading">
-          <h2>Study activity</h2>
-          <p>Each cell is one local day. Darker cells mean more tracked study time.</p>
-        </div>
-        <div className="home-heatmap-scroll">
-          <div className="home-heatmap-months" aria-hidden="true">
-            {monthLabels(heatmap).map((label) => (
-              <span key={label.key} style={{ gridColumn: label.column }}>
-                {label.text}
-              </span>
-            ))}
+      <div className="home-insights">
+        <section className="home-heatmap" aria-label="Annual study activity">
+          <div className="home-section-heading">
+            <h2>Study activity</h2>
+            <p>Each cell is one local day. Darker cells mean more tracked study time.</p>
           </div>
-          <div className="home-heatmap-grid" role="grid" aria-label={`${year} study heatmap`}>
-            {heatmap.map((day, index) => (
-              <button
-                type="button"
-                key={day.date}
-                role="gridcell"
-                className={`home-heat-cell home-heat-${day.future ? "future" : heatmapIntensity(day.seconds)}`}
-                style={{
-                  gridColumn: Math.floor((index + heatmap[0].weekday) / 7) + 1,
-                  gridRow: day.weekday + 1,
-                }}
-                title={
-                  day.future
-                    ? `${day.date}: future date`
-                    : `${day.date}: ${formatDuration(day.seconds)}`
-                }
-                aria-label={
-                  day.future
-                    ? `${day.date}, future date`
-                    : `${day.date}, ${formatDuration(day.seconds)}`
-                }
-                disabled={day.future}
-              />
-            ))}
+          <div className="home-heatmap-scroll">
+            <div className="home-heatmap-months" aria-hidden="true">
+              {monthLabels(heatmap).map((label) => (
+                <span key={label.key} style={{ gridColumn: label.column }}>
+                  {label.text}
+                </span>
+              ))}
+            </div>
+            <div className="home-heatmap-grid" role="grid" aria-label={`${year} study heatmap`}>
+              {heatmap.map((day, index) => (
+                <button
+                  type="button"
+                  key={day.date}
+                  role="gridcell"
+                  className={`home-heat-cell home-heat-${day.future ? "future" : heatmapIntensity(day.seconds)}`}
+                  style={{
+                    gridColumn: Math.floor((index + heatmap[0].weekday) / 7) + 1,
+                    gridRow: day.weekday + 1,
+                  }}
+                  title={
+                    day.future
+                      ? `${day.date}: future date`
+                      : `${day.date}: ${formatDuration(day.seconds)}`
+                  }
+                  aria-label={
+                    day.future
+                      ? `${day.date}, future date`
+                      : `${day.date}, ${formatDuration(day.seconds)}`
+                  }
+                  disabled={day.future}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-        <p className="home-heatmap-legend">Less than 15 min, 15 min, 30 min, and 60 min or more.</p>
-      </section>
-
-      <section className="home-goal" aria-label="Daily goal">
-        <div className="home-section-heading">
-          <h2>Daily goal</h2>
-          <p>
-            {formatMinutes(goal.studiedSeconds)} of {goal.goalMinutes} min
+          <p className="home-heatmap-legend">
+            Less than 15 min, 15 min, 30 min, and 60 min or more.
           </p>
-        </div>
-        <div
-          className="home-progress"
-          aria-label={`${Math.round(goal.ratio * 100)}% of daily goal`}
-        >
-          <span style={{ width: `${Math.round(goal.ratio * 100)}%` }} />
-        </div>
-        <form
-          className="home-goal-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            model.setDailyGoalMinutes(Number(goalDraft));
-          }}
-        >
-          <label>
-            Goal minutes
-            <input
-              aria-label="Daily goal minutes"
-              inputMode="numeric"
-              value={goalDraft}
-              onChange={(event) => setGoalDraft(event.target.value)}
-            />
-          </label>
-          <button type="submit">Save goal</button>
-        </form>
-      </section>
+        </section>
 
-      <section className="home-activity" aria-label="Recent activity">
-        <div className="home-section-heading">
-          <h2>Recent activity</h2>
+        <div className="home-insights-side">
+          <section className="home-goal" aria-label="Daily goal">
+            <div className="home-section-heading">
+              <h2>
+                <Target aria-hidden="true" />
+                Daily goal
+              </h2>
+              <p>
+                {formatMinutes(goal.studiedSeconds)} of {goal.goalMinutes} min
+              </p>
+            </div>
+            <div
+              className="home-progress"
+              aria-label={`${Math.round(goal.ratio * 100)}% of daily goal`}
+            >
+              <span style={{ width: `${Math.round(goal.ratio * 100)}%` }} />
+            </div>
+            <form
+              className="home-goal-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                model.setDailyGoalMinutes(Number(goalDraft));
+              }}
+            >
+              <label>
+                Goal minutes
+                <input
+                  aria-label="Daily goal minutes"
+                  inputMode="numeric"
+                  value={goalDraft}
+                  onChange={(event) => setGoalDraft(event.target.value)}
+                />
+              </label>
+              <button type="submit">Save goal</button>
+            </form>
+          </section>
+
+          <section className="home-activity" aria-label="Recent activity">
+            <div className="home-section-heading">
+              <h2>Recent activity</h2>
+            </div>
+            {recent.length ? (
+              <ul>
+                {recent.map((event) => {
+                  const course = model.knownCourses.find((item) => item.root === event.courseRoot);
+                  return (
+                    <li key={event.id}>
+                      <button
+                        type="button"
+                        disabled={!course?.available || isOpeningCourse}
+                        onClick={() => onOpenActivity(event)}
+                      >
+                        {activityIcon(event.type)}
+                        <span>
+                          <strong>{activityLabel(event)}</strong>
+                          <small>
+                            {lessonTitle(event.target)}
+                            {course ? ` · ${course.name}` : ""}
+                          </small>
+                        </span>
+                        <time dateTime={event.at}>{formatTimestamp(event.at)}</time>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="home-empty-copy">No learning events have been recorded yet.</p>
+            )}
+          </section>
         </div>
-        {recent.length ? (
-          <ul>
-            {recent.map((event) => {
-              const course = model.knownCourses.find((item) => item.root === event.courseRoot);
-              return (
-                <li key={event.id}>
-                  <button
-                    type="button"
-                    disabled={!course?.available || isOpeningCourse}
-                    onClick={() => onOpenActivity(event)}
-                  >
-                    {activityIcon(event.type)}
-                    <span>
-                      <strong>{activityLabel(event)}</strong>
-                      <small>
-                        {lessonTitle(event.target)}
-                        {course ? ` · ${course.name}` : ""}
-                      </small>
-                    </span>
-                    <time dateTime={event.at}>{formatTimestamp(event.at)}</time>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="home-empty-copy">No learning events have been recorded yet.</p>
-        )}
-      </section>
+      </div>
     </section>
   );
 }

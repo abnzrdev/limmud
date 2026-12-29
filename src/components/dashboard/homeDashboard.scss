@@ -1,9 +1,12 @@
 @use "../../styles/abstracts/tokens" as t;
 
 .home-dashboard {
+  display: grid;
+  align-content: start;
+  gap: t.$space-5;
   height: 100%;
   overflow-y: auto;
-  padding: t.$space-5 t.$space-8 t.$space-8;
+  padding: t.$space-6 t.$space-8 t.$space-8;
   color: var(--app-copy);
 }
 .home-dashboard-header,
@@ -28,20 +31,38 @@
 .home-dashboard h1 {
   font-size: t.$font-title;
   font-weight: t.$weight-semibold;
+  letter-spacing: t.$tracking-negative-0-02em;
 }
-.home-dashboard p,
-.home-dashboard small,
-.home-dashboard span,
+.home-dashboard h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+  font-size: t.$font-heading;
+  font-weight: t.$weight-semibold;
+}
+.home-dashboard-header p,
+.home-section-heading p,
+.home-continue-copy p,
+.home-continue-copy small,
 .home-year,
 .home-heatmap-legend,
-.home-empty-copy {
+.home-empty-copy,
+.home-stats span,
+.home-activity small,
+.home-activity time {
+  margin: 0;
   color: var(--app-muted);
+}
+.home-dashboard-header p {
+  margin-top: t.$space-1;
+  font-size: t.$font-small;
 }
 .home-year,
 .home-goal-form label {
   display: grid;
   gap: t.$space-1;
   font-size: t.$font-small;
+  color: var(--app-muted);
 }
 .home-year select,
 .home-goal-form input,
@@ -49,9 +70,9 @@
 .home-primary {
   min-height: t.$space-8;
   padding: t.$space-2 t.$space-3;
-  border: t.$size-1px solid var(--border);
-  border-radius: t.$radius-7px;
-  background: var(--surface);
+  border: t.$size-1px solid var(--app-border);
+  border-radius: t.$radius-md;
+  background: var(--app-surface-bg);
   color: var(--app-copy);
 }
 .home-continue,
@@ -59,8 +80,10 @@
 .home-heatmap,
 .home-goal,
 .home-activity {
-  padding: t.$space-5 0;
-  border-top: t.$size-1px solid var(--border);
+  padding: t.$space-5;
+  border: t.$size-1px solid var(--app-border);
+  border-radius: t.$radius-md;
+  background: var(--app-panel-bg);
 }
 .home-continue-cover {
   display: grid;
@@ -68,7 +91,8 @@
   width: t.$space-14;
   height: t.$space-14;
   overflow: hidden;
-  background: var(--surface);
+  border-radius: t.$radius-md;
+  background: var(--app-surface-bg);
   color: var(--app-muted);
 }
 .home-continue-cover img {
@@ -87,33 +111,52 @@
   display: inline-flex;
   align-items: center;
   gap: t.$space-2;
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--palette-on-accent);
   font-weight: t.$weight-semibold;
 }
 .home-progress {
-  width: min(100%, t.$size-160px);
-  height: t.$size-3px;
+  width: 100%;
+  height: t.$size-6px;
   overflow: hidden;
-  background: var(--surface-strong);
+  border-radius: t.$radius-full;
+  background: var(--app-surface-strong);
 }
 .home-progress span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--app-accent);
 }
 .home-stats {
   display: grid;
   grid-template-columns: t.$fraction-1fr t.$fraction-1fr t.$fraction-1fr;
+  gap: t.$space-4;
 }
 .home-stats div {
   display: grid;
+  justify-items: start;
   gap: t.$space-1;
+}
+.home-stats svg,
+.home-dashboard h2 svg,
+.home-activity svg {
+  color: var(--app-accent);
 }
 .home-stats strong {
   font-size: t.$font-heading;
   font-variant-numeric: tabular-nums;
+  color: var(--app-copy);
+}
+.home-insights {
+  display: grid;
+  gap: t.$space-5;
+  grid-template-columns: minmax(0, t.$fraction-1fr);
+}
+.home-insights-side {
+  display: grid;
+  align-content: start;
+  gap: t.$space-5;
 }
 .home-heatmap-scroll {
   overflow-x: auto;
@@ -123,9 +166,9 @@
 .home-heatmap-grid {
   display: grid;
   grid-template-rows:
-    t.$size-11px t.$size-11px t.$size-11px t.$size-11px t.$size-11px t.$size-11px
-    t.$size-11px;
-  grid-auto-columns: t.$size-11px;
+    t.$size-13px t.$size-13px t.$size-13px t.$size-13px t.$size-13px t.$size-13px
+    t.$size-13px;
+  grid-auto-columns: t.$size-13px;
   gap: t.$space-1;
   width: max-content;
 }
@@ -135,26 +178,35 @@
   font-size: t.$font-small;
 }
 .home-heat-cell {
-  width: t.$size-11px;
-  height: t.$size-11px;
+  width: t.$size-13px;
+  height: t.$size-13px;
+  min-width: t.$size-13px;
+  min-height: t.$size-13px;
   padding: 0;
   border: 0;
-  background: var(--surface-strong);
+  border-radius: t.$radius-3px;
+  background: var(--app-surface-strong);
 }
 .home-heat-1 {
-  background: color-mix(in srgb, var(--primary) 28%, var(--surface-strong));
+  background: color-mix(in srgb, var(--app-accent) 28%, var(--app-surface-strong));
 }
 .home-heat-2 {
-  background: color-mix(in srgb, var(--primary) 48%, var(--surface-strong));
+  background: color-mix(in srgb, var(--app-accent) 48%, var(--app-surface-strong));
 }
 .home-heat-3 {
-  background: color-mix(in srgb, var(--primary) 72%, var(--surface-strong));
+  background: color-mix(in srgb, var(--app-accent) 72%, var(--app-surface-strong));
 }
 .home-heat-4 {
-  background: var(--primary);
+  background: var(--app-accent);
 }
 .home-heat-future {
-  background: var(--surface);
+  background: var(--app-surface-bg);
+}
+.home-goal .home-progress {
+  margin: t.$space-3 0;
+}
+.home-goal-form {
+  align-items: end;
 }
 .home-activity ul {
   display: grid;
@@ -165,9 +217,10 @@
 }
 .home-activity button {
   width: 100%;
+  min-height: t.$space-10;
   padding: t.$space-3 0;
   border: 0;
-  border-bottom: t.$size-1px solid var(--border);
+  border-bottom: t.$size-1px solid var(--app-border);
   background: transparent;
   color: var(--app-copy);
   text-align: left;
@@ -178,7 +231,12 @@
   min-width: 0;
   color: var(--app-copy);
 }
+.home-activity time {
+  flex-shrink: 0;
+  font-size: t.$font-small;
+}
 .home-warning {
+  margin: 0;
   color: var(--app-muted);
 }
 .home-empty {
@@ -187,4 +245,10 @@
 }
 .home-continue {
   flex-wrap: wrap;
+}
+@media (min-width: t.$breakpoint-1100) {
+  .home-insights {
+    grid-template-columns: minmax(0, t.$fraction-2fr) minmax(0, t.$fraction-1fr);
+    align-items: start;
+  }
 }

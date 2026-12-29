@@ -3,7 +3,7 @@
 .desktop-shell {
   display: grid;
   grid-template-columns: t.$size-rail minmax(0, t.$fraction-1fr);
-  grid-template-rows: t.$size-titlebar minmax(0, t.$fraction-1fr);
+  grid-template-rows: t.$space-8 minmax(0, t.$fraction-1fr);
   width: 100%;
   height: t.$viewport-100dvh;
   overflow: hidden;
@@ -35,11 +35,13 @@
   }
 }
 .desktop-windowbar {
-  grid-column: t.$grid-content-column;
+  grid-column: 1 / #{t.$grid-last-line};
   grid-row: 1;
   display: flex;
   justify-content: flex-end;
-  background: var(--app-bg);
+  min-height: t.$space-8;
+  background: var(--app-panel-bg);
+  border-bottom: t.$size-1px solid var(--app-border);
   z-index: t.$layer-window-controls;
 }
 .window-controls {
@@ -48,8 +50,8 @@
 }
 .window-control {
   width: t.$size-window-button;
-  min-height: t.$size-titlebar;
-  height: t.$size-titlebar;
+  min-height: t.$space-8;
+  height: t.$space-8;
   border: 0;
   border-radius: 0;
   padding: 0;
@@ -69,7 +71,7 @@
 }
 .window-controls-error {
   position: fixed;
-  top: t.$size-titlebar;
+  top: t.$space-8;
   right: t.$space-2;
   padding: t.$space-3;
   max-width: t.$size-dialog-width;
@@ -83,6 +85,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background: var(--app-bg);
 }
 .desktop-view {
   height: 100%;
@@ -91,7 +94,7 @@
 }
 .navigation-rail {
   grid-column: 1;
-  grid-row: 1 / #{t.$grid-last-line};
+  grid-row: t.$grid-content-column;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -923,7 +926,7 @@
 }
 .study-terminal--maximized {
   position: fixed;
-  top: t.$size-titlebar;
+  top: t.$space-8;
   left: t.$size-rail;
   right: 0;
   bottom: 0;

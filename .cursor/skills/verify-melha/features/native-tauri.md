@@ -5,7 +5,7 @@ Native Tauri runtime lets a user open Melha as a desktop window, see the Home li
 ## Sub-features
 
 - `native-launch` starts the Tauri dev window and reaches the Home dashboard.
-- `native-chrome` shows the application rail with `Home` and `Search`.
+- `native-chrome` shows the application rail with `Home` and `Search`, plus the title bar and native window controls.
 - `native-isolation` writes config under the disposable profile, not the user's real `.config/Limmud`.
 
 ## How to get to it (user POV)
@@ -23,7 +23,8 @@ Preconditions:
 - **Launch.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs launch`. The command exits 0 and prints the isolated `courseRoot`.
 - **Doctor.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs doctor`. The report has `ok: true`, `pidAlive: true`, and `isolatedConfig: true`.
 - **Home chrome.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs wait --text "Learning activity"`. The Home dashboard is present.
-- **Proof.** Run snapshot and screenshot into `artifacts/native-tauri/`. The artifacts show `Home`, `Learning activity`, and `Melha Verify Course`.
+- **Title bar.** Confirm `.desktop-windowbar` has `data-tauri-drag-region`, a 1px bottom border, and the native minimize, maximize, and close buttons.
+- **Proof.** Run snapshot and screenshot into `artifacts/native-tauri/`. The artifacts show `Home`, `Learning activity`, `Melha Verify Course`, and the title bar.
 
 ## Gotchas
 

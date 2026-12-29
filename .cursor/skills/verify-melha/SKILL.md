@@ -63,7 +63,7 @@ node .cursor/skills/verify-melha/scripts/control-melha.mjs files --path .cursor/
 
 Standards:
 
-- Exercise the real user path in the Tauri window.
+- Exercise the real user path in the Tauri window, including the title bar, Home dashboard, and learning workspace.
 - Confirm side effects on disk: `Week 1/Intro.notes.md` and `.learningappoffline/progress.json` inside the isolated course.
 - Do not treat a browser-only Vite session as native proof.
 - Existing Vitest files such as `src/components/layout/DesktopAppShell.test.tsx` and `src/components/workspace/VideoPlayer.test.tsx` are complementary, not a substitute for driving the window.

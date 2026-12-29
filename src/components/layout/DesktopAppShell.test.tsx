@@ -62,11 +62,13 @@ afterEach(() => {
 it("starts on Dashboard, resumes the existing workspace, and returns home", async () => {
   render(<DesktopAppShell />);
   expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
+  expect(document.querySelector(".desktop-windowbar")).toHaveAttribute("data-tauri-drag-region");
   expect(screen.queryByText("Zen Mode")).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Resume Lesson" }));
   await waitFor(() => expect(model.openKnownCourse).toHaveBeenCalledWith("/synthetic/course-a"));
   expect(screen.getByRole("heading", { name: "Study workspace" })).toBeInTheDocument();
+  expect(document.querySelector(".desktop-windowbar")).toHaveAttribute("data-tauri-drag-region");
 
   fireEvent.click(screen.getByRole("button", { name: "Home" }));
   expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
