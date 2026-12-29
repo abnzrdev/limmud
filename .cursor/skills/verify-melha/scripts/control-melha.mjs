@@ -11,6 +11,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isIsolatedRunRoot, selectOwnedPids } from "../../../../src/lib/verifyProcess.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(SCRIPT_DIR, "..");
@@ -74,7 +75,9 @@ function portOpen(port) {
       });
       socket.on("error", () => resolve(false));
     });
-  return Promise.all([tryHost("127.0.0.1"), tryHost("::1")]).then((results) => results.some(Boolean));
+  return Promise.all([tryHost("127.0.0.1"), tryHost("::1")]).then((results) =>
+    results.some(Boolean),
+  );
 }
 
 function sleep(ms) {
@@ -167,7 +170,9 @@ async function waitForCdp(port, timeoutMs) {
   while (Date.now() - start < timeoutMs) {
     try {
       const targets = await cdpList(port);
-      const pages = targets.filter((target) => target.type === "page" && target.webSocketDebuggerUrl);
+      const pages = targets.filter(
+        (target) => target.type === "page" && target.webSocketDebuggerUrl,
+      );
       const page =
         pages.find((target) => String(target.url || "").includes("localhost:1420")) || pages[0];
       if (page) return page;
@@ -244,6 +249,7 @@ async function withPage(fn) {
 }
 
 function pidAlive(pid) {
+  if (!pid) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -252,10 +258,52 @@ function pidAlive(pid) {
   }
 }
 
+function listWindowsProcesses() {
+  const result = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine,CreationDate | ConvertTo-Json -Compress",
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.status !== 0 || !result.stdout.trim()) return [];
+  const parsed = JSON.parse(result.stdout);
+  const rows = Array.isArray(parsed) ? parsed : [parsed];
+  return rows.map((row) => ({
+    processId: Number(row.ProcessId),
+    parentProcessId: Number(row.ParentProcessId),
+    executablePath: row.ExecutablePath || "",
+    commandLine: row.CommandLine || "",
+    createdAtMs: parseWindowsDate(row.CreationDate),
+  }));
+}
+
+function parseWindowsDate(value) {
+  if (!value) return NaN;
+  if (typeof value === "string" && value.startsWith("/Date(")) {
+    return Number(value.slice(6, -2));
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+function liveRunPids(state) {
+  if (process.platform !== "win32") {
+    return state.pid && pidAlive(state.pid) ? [Number(state.pid)] : [];
+  }
+  return selectOwnedPids(state, listWindowsProcesses()).filter((pid) => pidAlive(pid));
+}
+
+function runAlive(state) {
+  return liveRunPids(state).length > 0;
+}
+
 function killTree(pid) {
   if (!pid) return;
   if (process.platform === "win32") {
-    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    spawnSync("taskkill", ["/PID", String(pid), "/F"], { stdio: "ignore" });
     return;
   }
   try {
@@ -269,10 +317,30 @@ function killTree(pid) {
   }
 }
 
+async function removeRunRoot(runRoot, runId) {
+  if (!isIsolatedRunRoot(runRoot, runId, os.tmpdir())) {
+    throw new Error(
+      `Refusing to delete a path that is not the isolated verification directory: ${runRoot}`,
+    );
+  }
+  if (!fs.existsSync(runRoot)) return;
+  let lastError;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      fs.rmSync(runRoot, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      lastError = error;
+      await sleep(400);
+    }
+  }
+  throw lastError;
+}
+
 async function launch() {
   if (fs.existsSync(STATE_PATH)) {
     const existing = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-    if (existing.pid && pidAlive(existing.pid)) {
+    if (existing.pid && runAlive(existing)) {
       fail("A verification instance is already running. Run cleanup before launching again.");
     }
   }
@@ -304,6 +372,10 @@ async function launch() {
   const state = {
     runId,
     pid: child.pid,
+    pidStartedAtMs:
+      process.platform === "win32"
+        ? listWindowsProcesses().find((proc) => proc.processId === child.pid)?.createdAtMs
+        : undefined,
     cdpPort,
     runRoot,
     profileDir,
@@ -322,9 +394,7 @@ async function launch() {
       let lastText = "";
       while (Date.now() - start < 120000) {
         lastText = String(
-          (await cdp.evaluate(
-            `document.body ? document.body.innerText.slice(0, 500) : ""`,
-          )) || "",
+          (await cdp.evaluate(`document.body ? document.body.innerText.slice(0, 500) : ""`)) || "",
         );
         if (lastText.includes("Your courses")) return;
         await sleep(500);
@@ -334,7 +404,7 @@ async function launch() {
       );
     });
   } catch (error) {
-    killTree(child.pid);
+    for (const pid of liveRunPids(state)) killTree(pid);
     fail(`Launch failed: ${error instanceof Error ? error.message : error}\nSee ${logPath}`);
   }
 
@@ -345,7 +415,9 @@ async function launch() {
 async function doctor() {
   const state = readState();
   const report = {
-    pidAlive: pidAlive(state.pid),
+    pidAlive: runAlive(state),
+    recordedPidAlive: pidAlive(state.pid),
+    livePids: liveRunPids(state),
     port1420: await portOpen(1420),
     cdp: false,
     isolatedConfig: fs.existsSync(state.configPath),
@@ -554,7 +626,9 @@ async function files(args) {
     nextNoteExists: fs.existsSync(nextNotePath),
     nextNoteBody: fs.existsSync(nextNotePath) ? fs.readFileSync(nextNotePath, "utf8") : null,
     progressPath,
-    progress: fs.existsSync(progressPath) ? JSON.parse(fs.readFileSync(progressPath, "utf8")) : null,
+    progress: fs.existsSync(progressPath)
+      ? JSON.parse(fs.readFileSync(progressPath, "utf8"))
+      : null,
     configPath: state.configPath,
     userConfig: path.join(realHome(), ".config", "Limmud", "config.json"),
   };
@@ -572,17 +646,14 @@ async function cleanup() {
     return;
   }
   const state = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-  killTree(state.pid);
+  const livePids = liveRunPids(state);
+  for (const pid of livePids) killTree(pid);
   await sleep(1000);
-  if (state.runRoot && fs.existsSync(state.runRoot)) {
-    fs.rmSync(state.runRoot, { recursive: true, force: true });
-  }
+  if (state.runRoot) await removeRunRoot(state.runRoot, state.runId);
   fs.rmSync(STATE_PATH, { force: true });
   console.log(JSON.stringify({ ok: true, cleaned: true, artifacts: ARTIFACTS_DIR }, null, 2));
 }
 
-const args = parseArgs(process.argv.slice(2));
-const command = args._[0];
 const commands = {
   launch,
   doctor,
@@ -596,10 +667,18 @@ const commands = {
   cleanup,
 };
 
-if (!command || !commands[command]) {
-  fail(
-    "Usage: node .cursor/skills/verify-melha/scripts/control-melha.mjs <launch|doctor|click|fill|wait|snapshot|screenshot|eval|files|cleanup> [options]",
-  );
-}
+const isDirectRun =
+  Boolean(process.argv[1]) &&
+  path.resolve(fileURLToPath(import.meta.url)).toLowerCase() ===
+    path.resolve(process.argv[1]).toLowerCase();
 
-await commands[command](args);
+if (isDirectRun) {
+  const args = parseArgs(process.argv.slice(2));
+  const command = args._[0];
+  if (!command || !commands[command]) {
+    fail(
+      "Usage: node .cursor/skills/verify-melha/scripts/control-melha.mjs <launch|doctor|click|fill|wait|snapshot|screenshot|eval|files|cleanup> [options]",
+    );
+  }
+  await commands[command](args);
+}

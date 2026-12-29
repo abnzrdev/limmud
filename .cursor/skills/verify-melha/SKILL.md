@@ -31,7 +31,7 @@ Teardown is `cleanup` below. If launch fails, run cleanup before retrying.
 node .cursor/skills/verify-melha/scripts/control-melha.mjs doctor
 ```
 
-Doctor is read-only. It checks that the recorded PID is alive, WebView2 CDP answers, the isolated config and course exist, and the run is not using the user's real profile. Run doctor first whenever the window, selectors, or files look wrong.
+Doctor is read-only. On Windows the recorded launch PID is often the short-lived shell wrapper, so doctor treats the run as alive when that PID or any of its surviving child processes is still running. It also checks that WebView2 CDP answers, the isolated config and course exist, and the run is not using the user's real profile. Run doctor first whenever the window, selectors, or files look wrong.
 
 ## Drive
 
@@ -74,7 +74,7 @@ Standards:
 node .cursor/skills/verify-melha/scripts/control-melha.mjs cleanup
 ```
 
-Cleanup kills only the recorded verification PID tree and deletes the isolated temp profile. It never kills processes by the name `limmud` or `Melha`, because the user's installed app may be running. Proof artifacts stay in `artifacts/`.
+Cleanup terminates only processes that belong to the recorded isolated run: matching profile path, debug port, or this repository's debug tree, and only when the process started with that run. A reused Windows PID is ignored. It never kills the installed `%LOCALAPPDATA%\Melha\limmud.exe` process or unrelated processes, and it deletes only the `melha-verify-<runId>` directory under the OS temp folder. Proof artifacts stay in `artifacts/`.
 
 ## Helpers
 
