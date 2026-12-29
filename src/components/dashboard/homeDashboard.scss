@@ -1,0 +1,190 @@
+@use "../../styles/abstracts/tokens" as t;
+
+.home-dashboard {
+  height: 100%;
+  overflow-y: auto;
+  padding: t.$space-5 t.$space-8 t.$space-8;
+  color: var(--app-copy);
+}
+.home-dashboard-header,
+.home-continue,
+.home-stats,
+.home-section-heading,
+.home-goal-form,
+.home-activity button {
+  display: flex;
+  align-items: center;
+  gap: t.$space-4;
+}
+.home-dashboard-header,
+.home-section-heading {
+  justify-content: space-between;
+}
+.home-dashboard h1,
+.home-dashboard h2 {
+  margin: 0;
+  color: var(--app-copy);
+}
+.home-dashboard h1 {
+  font-size: t.$font-title;
+  font-weight: t.$weight-semibold;
+}
+.home-dashboard p,
+.home-dashboard small,
+.home-dashboard span,
+.home-year,
+.home-heatmap-legend,
+.home-empty-copy {
+  color: var(--app-muted);
+}
+.home-year,
+.home-goal-form label {
+  display: grid;
+  gap: t.$space-1;
+  font-size: t.$font-small;
+}
+.home-year select,
+.home-goal-form input,
+.home-goal-form button,
+.home-primary {
+  min-height: t.$space-8;
+  padding: t.$space-2 t.$space-3;
+  border: t.$size-1px solid var(--border);
+  border-radius: t.$radius-7px;
+  background: var(--surface);
+  color: var(--app-copy);
+}
+.home-continue,
+.home-stats,
+.home-heatmap,
+.home-goal,
+.home-activity {
+  padding: t.$space-5 0;
+  border-top: t.$size-1px solid var(--border);
+}
+.home-continue-cover {
+  display: grid;
+  place-items: center;
+  width: t.$space-14;
+  height: t.$space-14;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--app-muted);
+}
+.home-continue-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-continue-copy {
+  flex: 1;
+  min-width: 0;
+}
+.home-continue-copy h2 {
+  font-size: t.$font-heading;
+}
+.home-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: t.$weight-semibold;
+}
+.home-progress {
+  width: min(100%, t.$size-160px);
+  height: t.$size-3px;
+  overflow: hidden;
+  background: var(--surface-strong);
+}
+.home-progress span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.home-stats {
+  display: grid;
+  grid-template-columns: t.$fraction-1fr t.$fraction-1fr t.$fraction-1fr;
+}
+.home-stats div {
+  display: grid;
+  gap: t.$space-1;
+}
+.home-stats strong {
+  font-size: t.$font-heading;
+  font-variant-numeric: tabular-nums;
+}
+.home-heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: t.$space-2;
+}
+.home-heatmap-months,
+.home-heatmap-grid {
+  display: grid;
+  grid-template-rows:
+    t.$size-11px t.$size-11px t.$size-11px t.$size-11px t.$size-11px t.$size-11px
+    t.$size-11px;
+  grid-auto-columns: t.$size-11px;
+  gap: t.$space-1;
+  width: max-content;
+}
+.home-heatmap-months {
+  grid-template-rows: t.$space-4;
+  margin: t.$space-3 0 t.$space-2;
+  font-size: t.$font-small;
+}
+.home-heat-cell {
+  width: t.$size-11px;
+  height: t.$size-11px;
+  padding: 0;
+  border: 0;
+  background: var(--surface-strong);
+}
+.home-heat-1 {
+  background: color-mix(in srgb, var(--primary) 28%, var(--surface-strong));
+}
+.home-heat-2 {
+  background: color-mix(in srgb, var(--primary) 48%, var(--surface-strong));
+}
+.home-heat-3 {
+  background: color-mix(in srgb, var(--primary) 72%, var(--surface-strong));
+}
+.home-heat-4 {
+  background: var(--primary);
+}
+.home-heat-future {
+  background: var(--surface);
+}
+.home-activity ul {
+  display: grid;
+  gap: t.$space-2;
+  margin: t.$space-3 0 0;
+  padding: 0;
+  list-style: none;
+}
+.home-activity button {
+  width: 100%;
+  padding: t.$space-3 0;
+  border: 0;
+  border-bottom: t.$size-1px solid var(--border);
+  background: transparent;
+  color: var(--app-copy);
+  text-align: left;
+}
+.home-activity button span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  color: var(--app-copy);
+}
+.home-warning {
+  color: var(--app-muted);
+}
+.home-empty {
+  display: grid;
+  gap: t.$space-3;
+}
+.home-continue {
+  flex-wrap: wrap;
+}

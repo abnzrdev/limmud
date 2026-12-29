@@ -396,11 +396,11 @@ async function launch() {
         lastText = String(
           (await cdp.evaluate(`document.body ? document.body.innerText.slice(0, 500) : ""`)) || "",
         );
-        if (lastText.includes("Your courses")) return;
+        if (lastText.includes("Learning activity")) return;
         await sleep(500);
       }
       throw new Error(
-        `Melha window opened, but the library heading Your courses never appeared. Last page text: ${lastText}`,
+        `Melha window opened, but the Home dashboard never appeared. Last page text: ${lastText}`,
       );
     });
   } catch (error) {

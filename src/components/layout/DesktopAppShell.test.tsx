@@ -25,6 +25,15 @@ const model = vi.hoisted(() => ({
   theme: "dark",
   currentCourseRoot: null as string | null,
   selectedEntry: null,
+  entries: [],
+  studyLedger: {
+    version: 1,
+    dailyGoalMinutes: 60,
+    days: {},
+    recentActivity: [],
+    migratedCourseDays: [],
+  },
+  setDailyGoalMinutes: vi.fn(),
   openKnownCourse: vi.fn(async () => true),
   locateCourse: vi.fn(async () => true),
   openCourse: vi.fn(),
@@ -52,21 +61,21 @@ afterEach(() => {
 
 it("starts on Dashboard, resumes the existing workspace, and returns home", async () => {
   render(<DesktopAppShell />);
-  expect(screen.getByRole("heading", { name: "Your courses" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
   expect(screen.queryByText("Zen Mode")).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: /Continue Lesson Two/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Resume Lesson" }));
   await waitFor(() => expect(model.openKnownCourse).toHaveBeenCalledWith("/synthetic/course-a"));
   expect(screen.getByRole("heading", { name: "Study workspace" })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Home" }));
-  expect(screen.getByRole("heading", { name: "Your courses" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
 });
 
 it("keeps one navigation rail and a mounted workspace across Home, with in-app dialogs", async () => {
   render(<DesktopAppShell />);
   const navigation = screen.getByLabelText("Application navigation");
-  fireEvent.click(screen.getByRole("button", { name: /Continue Lesson Two/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Resume Lesson" }));
   await waitFor(() =>
     expect(screen.getByRole("heading", { name: "Study workspace" })).toBeVisible(),
   );
@@ -88,12 +97,13 @@ it("closes the More menu after an outside click", () => {
   fireEvent.click(screen.getByLabelText("More"));
   expect(more).toHaveAttribute("open");
   expect(screen.getByRole("link", { name: "Source code" })).toBeVisible();
-  fireEvent.pointerDown(screen.getByRole("heading", { name: "Your courses" }));
+  fireEvent.pointerDown(screen.getByRole("heading", { name: "Home" }));
   expect(more).not.toHaveAttribute("open");
 });
 
 it("closes course actions with Escape and returns keyboard focus to the trigger", () => {
   render(<DesktopAppShell />);
+  fireEvent.click(screen.getByRole("button", { name: "My Courses" }));
   const trigger = screen.getByRole("button", { name: "Course actions for Course A" });
   fireEvent.click(trigger);
   expect(screen.getByRole("button", { name: "Choose Cover" })).toBeInTheDocument();

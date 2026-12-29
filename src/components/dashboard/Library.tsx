@@ -37,7 +37,9 @@ export function Library({
       <header className="library-view-header">
         <div>
           <h1>
-            {section === "dashboard" ? "Your courses" : section[0].toUpperCase() + section.slice(1)}
+            {section === "courses" || section === "dashboard"
+              ? "My Courses"
+              : section[0].toUpperCase() + section.slice(1)}
           </h1>
           <p>
             {courses.length} {courses.length === 1 ? "course" : "courses"}
