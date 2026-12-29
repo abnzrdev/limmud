@@ -692,6 +692,45 @@ describe("useAppModel auto advance", () => {
     expect(result.current.status).toContain("Loaded next");
   });
 
+  it("keeps the newest course snapshot when an older write finishes last", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    writeCourseState.mockClear();
+
+    const completed: number[] = [];
+    let releaseOlder: (() => void) | undefined;
+    const olderGate = new Promise<void>((resolve) => {
+      releaseOlder = resolve;
+    });
+    writeCourseState.mockImplementation(async (_root, state) => {
+      const seconds = JSON.parse(String(state.studyStats ?? "{}")).todaySeconds ?? 0;
+      if (seconds === 1) {
+        await olderGate;
+      }
+      completed.push(seconds);
+    });
+
+    act(() => result.current.recordStudySeconds("video", 1));
+    const firstFlush = result.current.flushCourseState();
+    await waitFor(() => expect(writeCourseState).toHaveBeenCalled());
+
+    act(() => result.current.recordStudySeconds("video", 1));
+    const secondFlush = result.current.flushCourseState();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    releaseOlder?.();
+    await act(async () => {
+      await firstFlush;
+      await secondFlush;
+    });
+
+    expect(completed.at(-1)).toBe(2);
+  });
+
   it("ignores a late watch update from the previous course", async () => {
     chooseCoursePath.mockResolvedValueOnce("/tmp/course").mockResolvedValueOnce("/tmp/next");
     scanCourse.mockResolvedValue(courseEntries());
