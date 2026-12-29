@@ -41,10 +41,11 @@ VARIABLES
   nextSeq,
   elapsed,          \* ghost eligible seconds by course
   diskSeq,          \* sequence number of the value currently on disk
-  startedSeq        \* highest write sequence started for a course
+  startedSeq,       \* highest write sequence started for a course
+  daily             \* application-wide credited seconds
 
 vars == <<current, video, terminal, eligible, recorded, pendingCourse,
-          pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
+          pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
 
 NoCourse == "none"
 
@@ -62,6 +63,7 @@ Init ==
   /\ elapsed = [c \in Courses |-> 0]
   /\ diskSeq = [c \in Courses |-> 0]
   /\ startedSeq = [c \in Courses |-> 0]
+  /\ daily = 0
 
 ActiveSource ==
   IF terminal THEN "terminal"
@@ -74,25 +76,25 @@ Open(c) ==
   /\ current' = c
   /\ pendingCourse' = c
   /\ pendingValue' = recorded[c]
-  /\ UNCHANGED <<video, terminal, eligible, recorded, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
+  /\ UNCHANGED <<video, terminal, eligible, recorded, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
 
 SetVideo(flag) ==
   /\ flag \in BOOLEAN
   /\ video' = flag
   /\ UNCHANGED <<current, terminal, eligible, recorded, pendingCourse, pendingValue,
-                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
+                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
 
 SetTerminal(flag) ==
   /\ flag \in BOOLEAN
   /\ terminal' = flag
   /\ UNCHANGED <<current, video, eligible, recorded, pendingCourse, pendingValue,
-                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
+                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
 
 SetEligible(flag) ==
   /\ flag \in BOOLEAN
   /\ eligible' = flag
   /\ UNCHANGED <<current, video, terminal, recorded, pendingCourse, pendingValue,
-                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
+                 disk, inflight, nextSeq, elapsed, diskSeq, startedSeq, daily>>
 
 Tick ==
   /\ current \in Courses
@@ -103,6 +105,7 @@ Tick ==
   /\ elapsed' = [elapsed EXCEPT ![current] = @ + 1]
   /\ pendingCourse' = current
   /\ pendingValue' = recorded[current] + 1
+  /\ daily' = daily + 1
   /\ UNCHANGED <<current, video, terminal, eligible, disk, inflight, nextSeq, diskSeq, startedSeq>>
 
 LateRecord(c) ==
@@ -113,6 +116,7 @@ LateRecord(c) ==
   /\ IF CheckCourseGuard
         THEN UNCHANGED vars
         ELSE /\ recorded' = [recorded EXCEPT ![c] = @ + 1]
+             /\ daily' = daily + 1
              /\ UNCHANGED <<current, video, terminal, eligible, pendingCourse,
                             pendingValue, disk, inflight, nextSeq, elapsed, diskSeq, startedSeq>>
 
@@ -124,7 +128,7 @@ StartWrite ==
   /\ nextSeq' = nextSeq + 1
   /\ startedSeq' = [startedSeq EXCEPT ![pendingCourse] = nextSeq]
   /\ UNCHANGED <<current, video, terminal, eligible, recorded, pendingCourse,
-                 pendingValue, disk, elapsed, diskSeq>>
+                 pendingValue, disk, elapsed, diskSeq, daily>>
 
 FinishWrite(w) ==
   /\ w \in inflight
@@ -132,7 +136,7 @@ FinishWrite(w) ==
   /\ diskSeq' = [diskSeq EXCEPT ![w.course] = w.seq]
   /\ inflight' = inflight \ {w}
   /\ UNCHANGED <<current, video, terminal, eligible, recorded, pendingCourse,
-                 pendingValue, nextSeq, elapsed, startedSeq>>
+                 pendingValue, nextSeq, elapsed, startedSeq, daily>>
 
 Next ==
   \/ \E c \in Courses : Open(c)
@@ -156,5 +160,8 @@ CourseIsolation ==
 NoStaleOverwrite ==
   \A c \in Courses :
     inflight = {} => diskSeq[c] = startedSeq[c]
+
+DailyMatchesCourses ==
+  daily = recorded["A"] + recorded["B"]
 
 =============================================================================

@@ -7,8 +7,8 @@ Product name: Melha. Compatibility identifiers stay unchanged unless a separate 
 | Milestone             | Branch                        | Status                                                                               |
 | --------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
 | 1. Stabilization      | `feat/flexible-study-docks`   | PR #13, #14, and #15 merged into the integration branch. Nothing merged into `main`. |
-| 2. Branding migration | `chore/melha-brand-migration` | In progress. User-facing Melha labels; internal identifiers preserved.               |
-| 3. Study accounting   | `feat/home-study-accounting`  | Not started.                                                                         |
+| 2. Branding migration | `chore/melha-brand-migration` | PR #18 merged into the integration branch. Internal identifiers preserved.           |
+| 3. Study accounting   | `feat/home-study-accounting`  | In progress. Application-wide ledger, streaks, goals, recent activity, heatmap data. |
 | 4. Home dashboard     | `feat/home-dashboard`         | Not started.                                                                         |
 | 5. Motion             | `feat/home-motion`            | Not started.                                                                         |
 | 6. Onboarding         | `feat/onboarding`             | Not started.                                                                         |
@@ -17,8 +17,7 @@ Product name: Melha. Compatibility identifiers stay unchanged unless a separate 
 
 ## Open follow-up PRs
 
-- [#16](https://github.com/abnzrdev/limmud/pull/16) Windows dictionary SQLite file-lock fix. Waiting for approval.
-- [#17](https://github.com/abnzrdev/limmud/pull/17) Verification doctor PID and Windows profile cleanup. Waiting for approval.
+PR #16, #17, and #18 are merged into `feat/flexible-study-docks`. Nothing has been merged into `main`.
 
 ## Branding notes
 

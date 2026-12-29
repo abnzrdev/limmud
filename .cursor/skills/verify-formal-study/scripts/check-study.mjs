@@ -33,14 +33,31 @@ function checkCodeSync() {
   const rust = read("src-tauri/src/commands/course.rs");
   const shell = read("src/components/layout/AppShell.tsx");
 
-  if (!tracker.includes('const source: StudyActivitySource | null = terminal ? "terminal" : video ? "video" : null;')) {
+  if (
+    !tracker.includes(
+      'const source: StudyActivitySource | null = terminal ? "terminal" : video ? "video" : null;',
+    )
+  ) {
     findings.push("studyActivityTracker.ts no longer gives terminal priority over video.");
   }
-  if (!tracker.includes("if (courseRoot !== nextCourseRoot) remainder.video = remainder.terminal = 0;")) {
+  if (
+    !tracker.includes(
+      "if (courseRoot !== nextCourseRoot) remainder.video = remainder.terminal = 0;",
+    )
+  ) {
     findings.push("studyActivityTracker.ts no longer clears remainders on course change.");
   }
-  if (!model.includes("if (sourceCourseRoot !== undefined && sourceCourseRoot !== currentCourseRootRef.current)")) {
+  if (
+    !model.includes(
+      "if (sourceCourseRoot !== undefined && sourceCourseRoot !== currentCourseRootRef.current)",
+    )
+  ) {
     findings.push("useAppModel.ts no longer ignores a late study record from another course.");
+  }
+  if (!model.includes("creditStudySeconds(studyLedgerRef.current")) {
+    findings.push(
+      "useAppModel.ts no longer credits the application-wide study ledger from the existing tracker.",
+    );
   }
   if (!persist.includes("const addedSeconds = Math.max(0, Math.floor(seconds));")) {
     findings.push("persistence.ts no longer floors recorded study seconds.");
@@ -67,7 +84,11 @@ if (syncFindings.length) {
 
 if (!fs.existsSync(JAR)) fail(`Missing TLC jar at ${JAR}`);
 
-const tlc = run("java", ["-XX:+UseParallelGC", "-cp", JAR, "tlc2.TLC", "-config", CFG, "-deadlock", SPEC], path.dirname(SPEC));
+const tlc = run(
+  "java",
+  ["-XX:+UseParallelGC", "-cp", JAR, "tlc2.TLC", "-config", CFG, "-deadlock", SPEC],
+  path.dirname(SPEC),
+);
 fs.writeFileSync(path.join(ARTIFACTS, "tlc.txt"), `${tlc.stdout}\n${tlc.stderr}\n`);
 const tlcText = `${tlc.stdout}\n${tlc.stderr}`;
 if (tlc.status !== 0) {
@@ -89,6 +110,7 @@ const vitest = run("npx", [
   "src/hooks/useStudyActivityTracker.test.tsx",
   "src/hooks/useAppModel.test.tsx",
   "src/test/persistence.test.ts",
+  "src/test/studyAccounting.test.ts",
 ]);
 fs.writeFileSync(path.join(ARTIFACTS, "vitest.txt"), `${vitest.stdout}\n${vitest.stderr}\n`);
 if (vitest.status !== 0) {

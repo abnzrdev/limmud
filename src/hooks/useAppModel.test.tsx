@@ -786,6 +786,84 @@ describe("useAppModel auto advance", () => {
     act(() => result.current.recordStudySeconds("video", 1, "/tmp/course"));
 
     expect(result.current.studyStats.totalSeconds).toBe(0);
+    expect(result.current.studyLedger.days).toEqual({});
+  });
+
+  it("credits application-wide study history from the existing course tracker", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+
+    act(() => {
+      result.current.recordStudySeconds("video", 2);
+      result.current.recordStudySeconds("terminal", 3);
+    });
+
+    const today = result.current.studyStats.lastStudyDate;
+    expect(result.current.studyLedger.days[today ?? ""]).toMatchObject({
+      seconds: 5,
+      byCourse: { "/tmp/course": 5 },
+    });
+  });
+
+  it("records one completion event when a lesson auto-advances", async () => {
+    chooseCoursePath.mockResolvedValue("/tmp/course");
+    scanCourse.mockResolvedValue(courseEntries());
+    readNote.mockResolvedValue("Intro notes");
+    const { result } = renderHook(() => useAppModel());
+    await act(async () => result.current.openCourse());
+    await act(async () => result.current.advanceToNextLesson(4));
+
+    expect(
+      result.current.studyLedger.recentActivity.filter(
+        (event) => event.type === "lesson-completed",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("persists a validated daily study goal", async () => {
+    const { result } = renderHook(() => useAppModel());
+    await waitFor(() => expect(result.current.studyLedger.dailyGoalMinutes).toBe(60));
+    act(() => result.current.setDailyGoalMinutes(45));
+    expect(result.current.studyLedger.dailyGoalMinutes).toBe(45);
+    act(() => result.current.setDailyGoalMinutes(0));
+    expect(result.current.studyLedger.dailyGoalMinutes).toBe(60);
+  });
+
+  it("migrates recoverable course study days into the application ledger once", async () => {
+    const today = new Date();
+    const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    readAppConfig.mockResolvedValue({
+      knownCourses: JSON.stringify([
+        {
+          root: "/tmp/course",
+          name: "Course",
+          lastOpenedAt: "2026-08-10T10:00:00.000Z",
+          coverPath: null,
+        },
+      ]),
+    });
+    scanCourse.mockResolvedValue(courseEntries());
+    readCourseState.mockResolvedValue({
+      studyStats: JSON.stringify({
+        todaySeconds: 12,
+        totalSeconds: 50,
+        streakDays: 1,
+        lastStudyDate: date,
+      }),
+    });
+
+    const { result } = renderHook(() => useAppModel());
+    await waitFor(() => expect(result.current.studyLedger.days[date]?.seconds).toBe(12));
+    await waitFor(() =>
+      expect(writeAppConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          studyLedger: expect.stringContaining(`"seconds":12`),
+        }),
+      ),
+    );
   });
 
   it("restores persisted study stats for the course", async () => {
