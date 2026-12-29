@@ -1,6 +1,6 @@
 # Android development
 
-Limmud Android is the mobile presentation of the same local-first product. It shares the React domain and view logic that is useful on mobile while keeping the desktop workspace, terminal, Path-based scanner, and desktop services unchanged.
+Melha Android is the mobile presentation of the same local-first product. It shares the React domain and view logic that is useful on mobile while keeping the desktop workspace, terminal, Path-based scanner, and desktop services unchanged.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ Limmud Android is the mobile presentation of the same local-first product. It sh
 
 ## Data behavior
 
-The selected course, sibling Markdown notes, and `.learningappoffline/` remain user-owned in the chosen provider. Uninstalling Limmud does not remove them. Uninstall does remove the SAF registry, imported dictionary copy, local-only fallback, timer state, drafts, and recovery records. Android backup is disabled so grants and recovery content do not transfer unexpectedly.
+The selected course, sibling Markdown notes, and `.learningappoffline/` remain user-owned in the chosen provider. Uninstalling Melha does not remove them. Uninstall does remove the SAF registry, imported dictionary copy, local-only fallback, timer state, drafts, and recovery records. Android backup is disabled so grants and recovery content do not transfer unexpectedly.
 
 No account, analytics, telemetry, cloud sync, broad storage permission, or `MANAGE_EXTERNAL_STORAGE` is used. Core course study remains available with network connectivity disabled; the Android manifest retains `INTERNET` only for Tauri/WebView loopback transport.
 
@@ -46,7 +46,7 @@ The Android-specific Tauri configuration applies a restrictive CSP, disables the
 
 ## Known limitations
 
-- A dictionary pack must be imported locally; Limmud does not bundle or download one.
+- A dictionary pack must be imported locally; Melha does not bundle or download one.
 - A provider that cannot write uses device-local study state. Reconciliation is additive and preserves positive user work; destructive deletion tombstones are not part of the current desktop schema.
 - Timer runtime state is device-local because the desktop course schema has timer preferences and aggregate study time, but no portable in-progress timer/session-history schema.
 - Automatic PiP is intentionally disabled. PiP is entered explicitly from the playing video.

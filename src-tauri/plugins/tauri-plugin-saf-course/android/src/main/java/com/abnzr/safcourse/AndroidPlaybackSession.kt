@@ -22,9 +22,9 @@ internal class AndroidPlaybackSession(private val context: Context) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) sink?.dispatchPlaybackAction("pause")
         }
     }
-    private val session = MediaSession(context, "LimmudPlayback").apply {
+    private val session = MediaSession(context, "MelhaPlayback").apply {
         setMetadata(MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, "Limmud")
+            .putString(MediaMetadata.METADATA_KEY_TITLE, "Melha")
             .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, "Study session")
             .build())
         setCallback(object : MediaSession.Callback() {
