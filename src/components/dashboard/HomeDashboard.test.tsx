@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HomeDashboard } from "./HomeDashboard";
 import type { AppModel } from "../../hooks/useAppModel";
+import { localDateKey } from "../../lib/persistence";
 
 afterEach(cleanup);
 
@@ -36,7 +37,7 @@ it("shows honest empty states and saves a daily goal from real ledger data", () 
   expect(screen.getByLabelText("Activity year")).toBeInTheDocument();
   expect(screen.getByText("No courses yet")).toBeInTheDocument();
   expect(screen.getByText("No learning events have been recorded yet.")).toBeInTheDocument();
-  expect(screen.getByText("day streak")).toBeInTheDocument();
+  expect(screen.getByText("study streak")).toBeInTheDocument();
   const continueLearning = screen.getByRole("region", { name: "Continue learning" });
   const stats = screen.getByRole("region", { name: "Learning statistics" });
   const studyActivity = screen.getByRole("region", { name: "Annual study activity" });
@@ -54,6 +55,8 @@ it("shows honest empty states and saves a daily goal from real ledger data", () 
   expect(dailyGoal.compareDocumentPosition(recentActivity) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+  expect(screen.queryByLabelText("Daily goal minutes")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Edit goal" }));
   fireEvent.change(screen.getByLabelText("Daily goal minutes"), { target: { value: "45" } });
   fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
   expect(setDailyGoalMinutes).toHaveBeenCalledWith(45);
@@ -61,6 +64,7 @@ it("shows honest empty states and saves a daily goal from real ledger data", () 
 
 it("resumes the most recently opened available course", () => {
   const onOpenCourse = vi.fn();
+  const today = localDateKey(new Date());
   const model = {
     knownCourses: [
       {
@@ -83,7 +87,7 @@ it("resumes the most recently opened available course", () => {
     studyLedger: {
       version: 1,
       dailyGoalMinutes: 60,
-      days: { "2026-12-29": { date: "2026-12-29", seconds: 120, byCourse: { "/course-b": 120 } } },
+      days: { [today]: { date: today, seconds: 42, byCourse: { "/course-b": 42 } } },
       recentActivity: [],
       migratedCourseDays: [],
       noteFingerprints: {},
@@ -100,7 +104,11 @@ it("resumes the most recently opened available course", () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "Lesson Two" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Course B" })).toBeInTheDocument();
+  expect(screen.getByText("Lesson Two")).toBeInTheDocument();
+  expect(screen.getByText("42 sec")).toBeInTheDocument();
+  expect(screen.getByText("42 sec of 60 min")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: `${today}, 42 sec` })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Resume Lesson" }));
   expect(onOpenCourse).toHaveBeenCalledWith("/course-b");
 });

@@ -5,7 +5,7 @@ Home dashboard shows the learner's real study history, the daily goal, and recen
 ## Sub-features
 
 - `home-titlebar` shows a distinct title-bar background, a thin divider, native window controls, and a drag region.
-- `home-layout` places study activity beside the daily goal and recent activity when the window is at least 1100px wide.
+- `home-layout` places study activity beside the daily goal, with recent activity below both.
 - `home-ledger` reads streak, today's minutes, completed lessons, heatmap cells, and recent events from the persisted study ledger.
 
 ## How to get to it (user POV)
@@ -22,7 +22,9 @@ Preconditions:
 
 - **Title bar.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs eval --js "document.querySelector('.desktop-windowbar').hasAttribute('data-tauri-drag-region')"`. The value is `true`. Then read `getComputedStyle(document.querySelector('.desktop-windowbar')).borderBottomWidth` and confirm the minimize and close buttons exist. The divider is a hairline, and both window controls are present.
 - **Two-column layout.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs eval --js "getComputedStyle(document.querySelector('.home-insights')).gridTemplateColumns"`. The value contains two tracks at the default window width.
-- **Real ledger.** Confirm the page shows `Melha Verify Course`, `day streak`, `studied today`, and `Daily goal`. Empty recent activity reads `No learning events have been recorded yet.` until a real event is recorded.
+- **Real ledger.** Confirm the page shows `Melha Verify Course`, `study streak`, `studied today`, and `Daily goal`. Empty recent activity reads `No learning events have been recorded yet.` until a real event is recorded.
+- **Appearance.** Run `node .cursor/skills/verify-melha/scripts/check-home-appearance.mjs` against the isolated native run. It replaces only the fixture history, fixes the clock and viewport, and captures all preset palettes in both modes under `artifacts/home-appearance/`. Compare the captures with [the design reference](../references/home-forest-light.png). Review captures before approving any as a regression baseline.
+- **Restart persistence.** Run `node .cursor/skills/verify-melha/scripts/control-melha.mjs restart`, then run the appearance check with `--after-restart`. This reuses the isolated profile and checks that Forest Light and light mode were restored.
 - **Workspace chrome.** Open the seeded course. The same title bar, divider, and window controls remain visible above the learning workspace.
 - **Proof.** Capture Home and the learning workspace under `artifacts/home-dashboard/`.
 

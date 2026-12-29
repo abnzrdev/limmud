@@ -40,7 +40,7 @@
   display: flex;
   justify-content: flex-end;
   min-height: t.$space-8;
-  background: var(--app-panel-bg);
+  background: var(--app-chrome-bg, var(--app-panel-bg));
   border-bottom: t.$size-1px solid var(--app-border);
   z-index: t.$layer-window-controls;
 }
@@ -56,14 +56,14 @@
   border-radius: 0;
   padding: 0;
   background: transparent;
-  color: var(--app-muted);
+  color: var(--app-chrome-copy, var(--app-muted));
   svg {
     width: t.$space-3;
     height: t.$space-3;
   }
 }
 .window-control:hover {
-  background: var(--app-surface-strong);
+  background: var(--app-chrome-hover, var(--app-surface-strong));
 }
 .window-control--close:hover {
   background: t.$color-window-close;
@@ -101,7 +101,7 @@
   gap: t.$space-4;
   min-height: 0;
   padding: t.$space-3 t.$space-2;
-  background: var(--app-panel-bg);
+  background: var(--app-chrome-bg, var(--app-panel-bg));
   border-right: t.$size-1px solid var(--app-border);
   z-index: t.$layer-30;
 }
@@ -131,19 +131,23 @@
   border: 0;
   border-radius: t.$radius-sm;
   background: transparent;
-  color: var(--app-muted);
+  color: var(--app-chrome-copy, var(--app-muted));
   text-decoration: none;
   cursor: pointer;
 }
 .rail-button:hover,
 .navigation-rail summary:hover {
-  color: var(--app-copy);
-  background: var(--app-surface-strong);
+  color: var(--app-chrome-active-copy, var(--app-copy));
+  background: var(--app-chrome-hover, var(--app-surface-strong));
 }
 .rail-button[aria-current="page"],
 .rail-button[aria-pressed="true"] {
-  color: var(--app-copy);
-  background: var(--app-surface-strong);
+  color: var(--app-chrome-active-copy, var(--app-copy));
+  background: var(--app-chrome-active, var(--app-surface-strong));
+}
+.desktop-windowbar button:focus-visible,
+.navigation-rail :is(.rail-button, summary):focus-visible {
+  outline-color: var(--app-chrome-focus, var(--app-accent));
 }
 .rail-divider {
   width: 50%;

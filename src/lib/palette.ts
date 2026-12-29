@@ -1,4 +1,5 @@
 export type PaletteColors = readonly [string, string, string, string, string];
+const forestLight: PaletteColors = ["#23282C", "#285C40", "#91B08D", "#F7F6F2", "#C9CBC7"];
 
 // Five-color presets; Prism is an original study palette.
 export const palettePresets: { name: string; colors: PaletteColors }[] = [
@@ -7,6 +8,7 @@ export const palettePresets: { name: string; colors: PaletteColors }[] = [
   { name: "Ocean & Citrus", colors: ["#69D2E7", "#A7DBD8", "#E0E4CC", "#F38630", "#FA6900"] },
   { name: "Rose & Sage", colors: ["#FE4365", "#FC9D9A", "#F9CDAD", "#C8C8A9", "#83AF9B"] },
   { name: "Amber", colors: ["#222A32", "#D9AD70", "#E4D3B8", "#AD8E6A", "#938172"] },
+  { name: "Forest Light", colors: forestLight },
 ];
 
 export function parsePalette(value: string): PaletteColors | null {
@@ -50,11 +52,12 @@ export function paletteTokens(
   theme: "light" | "dark",
 ): Record<string, string> {
   const dark = theme === "dark";
-  const bg = mix(colors[0], dark ? "#191919" : "#FFFFFF", 0.08);
-  const panel = mix(colors[0], dark ? "#202020" : "#F7F7F7", 0.12);
-  const surface = mix(colors[0], dark ? "#2C2C2C" : "#EAEAEA", 0.1);
-  const copy = dark ? "#E4EAF1" : "#202A36";
-  let muted = dark ? "#AAB6C5" : "#536274";
+  const forest = !dark && forestLight.every((color, index) => colors[index] === color);
+  const bg = forest ? colors[3] : mix(colors[0], dark ? "#191919" : "#FFFFFF", 0.08);
+  const panel = forest ? bg : mix(colors[0], dark ? "#202020" : "#F7F7F7", 0.12);
+  const surface = forest ? "#E3E4E0" : mix(colors[0], dark ? "#2C2C2C" : "#EAEAEA", 0.1);
+  const copy = forest ? "#171A1C" : dark ? "#E4EAF1" : "#202A36";
+  let muted = forest ? "#535953" : dark ? "#AAB6C5" : "#536274";
   const mutedBase = muted;
   for (
     let step = 1;
@@ -67,7 +70,7 @@ export function paletteTokens(
     accent = mix(colors[1], dark ? "#FFFFFF" : "#000000", 1 - step / 100);
   const onAccent =
     contrastRatio(accent, "#FFFFFF") > contrastRatio(accent, "#101820") ? "#FFFFFF" : "#101820";
-  const border = mix(colors[4], dark ? "#343434" : "#DCDCDC", 0.03);
+  const border = forest ? colors[4] : mix(colors[4], dark ? "#343434" : "#DCDCDC", 0.03);
   const selection = mix(colors[2], panel, dark ? 0.18 : 0.3);
   const tokens: Record<string, string> = {
     "--app-bg": bg,
@@ -81,6 +84,17 @@ export function paletteTokens(
     "--app-accent-soft": mix(accent, panel, 0.15),
     "--app-control-bg": panel,
     "--app-control-bg-hover": surface,
+    "--app-chrome-bg": forest ? colors[0] : panel,
+    "--app-chrome-copy": forest ? "#F7F6F2" : muted,
+    "--app-chrome-hover": forest ? mix("#FFFFFF", colors[0], 0.12) : surface,
+    "--app-chrome-active": forest ? accent : surface,
+    "--app-chrome-active-copy": forest ? onAccent : copy,
+    "--app-chrome-focus": forest ? "#B5C8B0" : accent,
+    "--app-heat-0": surface,
+    "--app-heat-1": forest ? "#B5C8B0" : mix(accent, surface, 0.28),
+    "--app-heat-2": forest ? colors[2] : mix(accent, surface, 0.48),
+    "--app-heat-3": forest ? "#52835D" : mix(accent, surface, 0.72),
+    "--app-heat-4": accent,
     "--palette-on-accent": onAccent,
     "--editor-caret": accent,
     "--editor-selection": selection,
@@ -108,7 +122,7 @@ export function paletteTokens(
     "--surface-strong": surface,
     "--border": border,
     "--muted-foreground": muted,
-    "--sidebar": panel,
+    "--sidebar": forest ? colors[0] : panel,
     "--accent": accent,
     "--text": copy,
     "--selection": selection,
