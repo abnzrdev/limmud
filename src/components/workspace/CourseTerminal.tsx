@@ -1,6 +1,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { safeTerminalDimensions } from "../../lib/terminalDimensions";
 import { installTerminalClipboard } from "../../lib/terminalClipboard";
 import {
   Columns2,
@@ -64,35 +65,6 @@ const terminalProfiles = [
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-const MAX_TERMINAL_DIMENSION = 65_535;
-
-export function safeTerminalDimensions(
-  terminal: Terminal | null,
-  fitAddon: FitAddon | null,
-): { cols: number; rows: number; fallbackUsed: boolean; fitError: string | null } {
-  let fitError: string | null = null;
-  try {
-    fitAddon?.fit();
-  } catch (error) {
-    fitError = errorMessage(error);
-  }
-  const valid = (value: number, fallback: number) =>
-    Number.isFinite(value) &&
-    Number.isInteger(value) &&
-    value > 0 &&
-    value <= MAX_TERMINAL_DIMENSION
-      ? value
-      : fallback;
-  const cols = fitError ? 80 : valid(terminal?.cols ?? 0, 80);
-  const rows = fitError ? 24 : valid(terminal?.rows ?? 0, 24);
-  return {
-    cols,
-    rows,
-    fallbackUsed: Boolean(fitError) || cols !== terminal?.cols || rows !== terminal?.rows,
-    fitError,
-  };
 }
 
 export function CourseTerminal({
@@ -678,6 +650,11 @@ function TerminalPane({
     terminalRef.current?.focus();
   }, [active, scheduleFit, visible]);
 
+  const closeRef = useRef(close);
+  const startRef = useRef(start);
+  closeRef.current = close;
+  startRef.current = start;
+
   useEffect(() => {
     if (!shouldRunRef.current) {
       setLifecycle("idle");
@@ -687,10 +664,11 @@ function TerminalPane({
 
     let cancelled = false;
 
-    void close()
+    void closeRef
+      .current()
       .then(() => {
         if (!cancelled) {
-          void start();
+          void startRef.current();
         }
       })
       .catch((error) => {

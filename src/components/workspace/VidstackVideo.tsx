@@ -12,7 +12,14 @@ import { DefaultVideoLayout, defaultLayoutIcons } from "@vidstack/react/player/l
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 import { PictureInPicture, PictureInPicture2 } from "lucide-react";
-import { useEffect, useRef, useState, type MutableRefObject, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type SyntheticEvent,
+} from "react";
 
 type VideoHandler = (event: SyntheticEvent<HTMLVideoElement>) => void;
 
@@ -116,9 +123,9 @@ export function VidstackVideo({
     }
   };
 
-  const updatePictureInPictureSupport = () => {
+  const updatePictureInPictureSupport = useCallback(() => {
     setCanPictureInPicture(canUsePictureInPicture(mediaRef.current));
-  };
+  }, [mediaRef]);
 
   const handleProviderSetup = (provider: MediaProviderAdapter) => {
     if (!isVideoProvider(provider)) {
@@ -169,7 +176,7 @@ export function VidstackVideo({
 
   useEffect(() => {
     updatePictureInPictureSupport();
-  }, [src]);
+  }, [src, updatePictureInPictureSupport]);
 
   useEffect(
     () => () => {

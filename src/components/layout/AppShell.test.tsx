@@ -123,6 +123,50 @@ it("moves the same terminal between the sidebar and bottom while preserving its 
   expect(panelMocks.terminalMounts).toBe(1);
 });
 
+it("keeps the open note draft when notes move between the sidebar and bottom dock", () => {
+  render(
+    <AppShell
+      model={modelStub({
+        noteBody: "dock draft",
+        lessonEntries: [
+          {
+            id: "note",
+            name: "140 - Higher Order Functions and Event Listeners.md",
+            relativePath: "140 - Higher Order Functions and Event Listeners.md",
+            absolutePath: "/tmp/course/140 - Higher Order Functions and Event Listeners.md",
+            kind: "note",
+          },
+        ],
+        selectedEntry: {
+          id: "lesson",
+          name: "140 - Python Higher Order Functions.mp4",
+          relativePath: "140 - Python Higher Order Functions.mp4",
+          absolutePath: "/tmp/course/140 - Python Higher Order Functions.mp4",
+          kind: "video",
+        },
+      })}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+  expect(screen.getByText("dock draft")).toBeInTheDocument();
+  expect(
+    screen.getByRole("tab", { name: "140 - Higher Order Functions and Event Listeners.md" }),
+  ).toHaveAttribute("title", "140 - Higher Order Functions and Event Listeners.md");
+  expect(screen.getByRole("button", { name: "Save Notes" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Dock notes below video" }));
+  expect(screen.getByText("dock draft").closest('[data-panel="lesson-dock"]')).toBeInTheDocument();
+  expect(screen.getByRole("separator", { name: "Resize video and lesson dock" })).toHaveAttribute(
+    "title",
+    "Drag to resize the lesson dock",
+  );
+  expect(screen.getByRole("button", { name: "Move notes to right sidebar" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save Notes" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Move notes to right sidebar" }));
+  expect(
+    screen.getByText("dock draft").closest('[data-panel="right-workspace"]'),
+  ).toBeInTheDocument();
+});
+
 it("persists user resizing and collapses the outline", () => {
   const setWorkspaceLayout = vi.fn();
   render(<AppShell model={modelStub({ setWorkspaceLayout })} />);

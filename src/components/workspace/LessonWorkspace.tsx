@@ -296,6 +296,7 @@ export function LessonWorkspace({
           <Separator
             className="study-separator study-separator--horizontal"
             aria-label="Resize video and lesson dock"
+            title="Drag to resize the lesson dock"
             hidden={!shownDock}
           />
           <Panel

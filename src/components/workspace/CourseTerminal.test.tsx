@@ -334,6 +334,21 @@ it("maximizes and restores without starting another session", async () => {
   expect(terminalStart).toHaveBeenCalledTimes(1);
 });
 
+it("keeps the running session when the parent rerenders with a new stop callback", async () => {
+  const props = {
+    courseRoot: "/tmp/course",
+    visible: true,
+    maximized: false,
+    onToggleMaximized: () => {},
+  };
+  const { rerender } = render(<CourseTerminal {...props} onActivityStopped={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Start Terminal" }));
+  await waitFor(() => expect(terminalStart).toHaveBeenCalledTimes(1));
+  rerender(<CourseTerminal {...props} onActivityStopped={() => {}} />);
+  expect(terminalStart).toHaveBeenCalledTimes(1);
+  expect(terminalClose).not.toHaveBeenCalled();
+});
+
 it("closes the old session and starts in the next course root", async () => {
   terminalStart.mockResolvedValueOnce("terminal-1").mockResolvedValueOnce("terminal-2");
   const props = { visible: true, maximized: false, onToggleMaximized: () => {} };
