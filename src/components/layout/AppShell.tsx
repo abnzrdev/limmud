@@ -257,6 +257,7 @@ export function AppShell({
         <Separator
           className="study-separator"
           aria-label="Resize course outline and workspace"
+          title="Drag to resize the course outline"
           hidden={zen}
         />
         <Panel id="center-workspace" minSize="35%" className="study-stage">
@@ -354,6 +355,7 @@ export function AppShell({
         <Separator
           className="study-separator"
           aria-label="Resize study tools"
+          title="Drag to resize study tools"
           hidden={!tool || zen}
         />
         <Panel

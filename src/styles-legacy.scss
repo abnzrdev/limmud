@@ -836,13 +836,14 @@
   .note-tabs {
     display: flex;
     gap: t.$size-6px;
-    overflow-x: auto;
+    overflow: hidden;
     min-width: 0;
   }
 
   .note-tab {
-    flex: 0 0 auto;
-    max-width: t.$size-180px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     padding: t.$size-5px t.$space-2;
     border-radius: t.$radius-6px;
     background: var(--app-surface-strong);
@@ -1259,8 +1260,10 @@
 
   .notes-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: t.$space-2;
+    min-width: 0;
     flex-shrink: 0;
   }
 

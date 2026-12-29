@@ -209,7 +209,8 @@ it("renders exact-path note buttons and loads a clicked tab without changing vid
   );
   const tabs = screen.getAllByRole("tab");
   expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-  expect(tabs[1]).toHaveAttribute("title", "unit/a/notes.md");
+  expect(tabs[1]).toHaveAttribute("title", "notes.md");
+  expect(tabs[1].querySelector(".note-tab-label")).toHaveTextContent("notes.md");
   fireEvent.click(tabs[1]);
   expect(await screen.findByDisplayValue("loaded unit/a/notes.md")).toBeInTheDocument();
   expect(load).toHaveBeenCalledWith("unit/a/notes.md");
@@ -245,6 +246,99 @@ it("preserves separate drafts and clears only the saved tab", async () => {
   expect(save).toHaveBeenCalledWith("unit/a/notes.md", "draft a");
   expect(tabs[1]).not.toHaveTextContent("Unsaved");
   expect(tabs[2]).toHaveTextContent("Unsaved");
+});
+
+it("keeps every long note title available without relying on a tab scroller", () => {
+  const first = "140 - Python Higher Order Functions.notes.md";
+  const second = "140 - Higher Order Functions and Event Listeners.md";
+  render(
+    <NotesTabs
+      lessonPath="unit/140 - Python Higher Order Functions.mp4"
+      lessonEntries={[
+        {
+          id: "first",
+          name: first,
+          relativePath: `unit/${first}`,
+          absolutePath: `/course/unit/${first}`,
+          kind: "note",
+        },
+        {
+          id: "second",
+          name: second,
+          relativePath: `unit/${second}`,
+          absolutePath: `/course/unit/${second}`,
+          kind: "note",
+        },
+      ]}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+    />,
+  );
+  const tabs = screen.getAllByRole("tab");
+  expect(tabs).toHaveLength(2);
+  expect(tabs[0]).toHaveAttribute("title", first);
+  expect(tabs[1]).toHaveAttribute("title", second);
+  expect(screen.getByRole("tablist", { name: "Lesson note files" })).toHaveClass("note-tabs");
+  expect(screen.getByRole("button", { name: "Save Notes" })).toBeVisible();
+});
+
+it("keeps long note titles truncated with the full name available", () => {
+  const longName = "140 - Higher Order Functions and Event Listeners.md";
+  render(
+    <NotesTabs
+      lessonPath="unit/140 - Python Higher Order Functions.mp4"
+      lessonEntries={[
+        {
+          id: "long",
+          name: longName,
+          relativePath: `unit/${longName}`,
+          absolutePath: `/course/unit/${longName}`,
+          kind: "note",
+        },
+      ]}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+    />,
+  );
+  const tab = screen.getByRole("tab", { name: longName });
+  expect(tab).toHaveAttribute("title", longName);
+  expect(tab.querySelector(".note-tab-label")).toHaveTextContent(longName);
+  expect(screen.getByRole("tablist", { name: "Lesson note files" })).toHaveClass("note-tabs");
+});
+
+it("keeps the editor draft when the parent rerenders", () => {
+  const { rerender } = render(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+    />,
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+    target: { value: "kept across rerender" },
+  });
+  rerender(
+    <NotesTabs
+      lessonPath="unit/lesson.mp4"
+      lessonEntries={lessonEntries}
+      noteBody="sidecar"
+      noteSaveStatus="unsaved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+    />,
+  );
+  expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("kept across rerender");
+  expect(screen.getByRole("tab", { name: /lesson.notes.md/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 });
 
 it("supports arrow, Home, and End tab navigation", () => {

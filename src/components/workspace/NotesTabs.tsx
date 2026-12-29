@@ -85,6 +85,7 @@ function CourseNotesTabs({
   const pendingSaveRef = useRef<number | null>(null);
   const pendingFlushRef = useRef<(() => void) | null>(null);
   const editorRef = useRef<EditorView | null>(null);
+  const tabListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (previousLessonRef.current !== lessonPath) {
@@ -163,6 +164,12 @@ function CourseNotesTabs({
     if (requestedPath && tabs.some((tab) => tab.relativePath === requestedPath))
       void selectTabRef.current(requestedPath);
   }, [requestedPath, tabs]);
+  useEffect(() => {
+    const active = tabListRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (typeof active?.scrollIntoView === "function") {
+      active.scrollIntoView({ inline: "nearest", block: "nearest" });
+    }
+  }, [selectedPath, tabs]);
 
   const handleNoteChange = (value: string) => {
     setDrafts((current) => ({ ...current, [selectedPath]: { body: value, status: "unsaved" } }));
@@ -212,6 +219,7 @@ function CourseNotesTabs({
       <div className="notes-panel">
         <div className="notes-header">
           <div
+            ref={tabListRef}
             className="note-tabs"
             role="tablist"
             aria-label="Lesson note files"
@@ -219,6 +227,7 @@ function CourseNotesTabs({
           >
             {tabs.map((entry) => {
               const status = drafts[entry.relativePath]?.status;
+              const unsaved = status === "unsaved" || status === "failed";
               return (
                 <button
                   className={`note-tab${entry.relativePath === selectedPath ? " note-tab-active" : ""}`}
@@ -227,13 +236,11 @@ function CourseNotesTabs({
                   role="tab"
                   aria-selected={entry.relativePath === selectedPath}
                   aria-controls="notes-editor-panel"
-                  title={entry.relativePath}
+                  title={entry.name}
                   onClick={() => void selectTab(entry.relativePath)}
                 >
-                  {entry.name}
-                  {status === "unsaved" || status === "failed" ? (
-                    <span aria-label="Unsaved"> • Unsaved</span>
-                  ) : null}
+                  <span className="note-tab-label">{entry.name}</span>
+                  {unsaved ? <span aria-label="Unsaved"> • Unsaved</span> : null}
                 </button>
               );
             })}
