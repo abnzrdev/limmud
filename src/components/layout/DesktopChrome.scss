@@ -790,15 +790,17 @@
   align-items: stretch;
   gap: t.$space-1;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: t.$size-1px solid var(--app-border);
+  scrollbar-width: thin;
 }
 .study-workspace .note-tab {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   align-items: center;
-  min-width: 0;
-  max-width: 100%;
+  min-width: t.$size-72px;
+  max-width: t.$size-180px;
   min-height: t.$space-8;
   padding: t.$space-2 t.$space-2;
   overflow: hidden;

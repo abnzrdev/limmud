@@ -248,6 +248,39 @@ it("preserves separate drafts and clears only the saved tab", async () => {
   expect(tabs[2]).toHaveTextContent("Unsaved");
 });
 
+it("keeps every note tab selectable when a lesson has many files", async () => {
+  const entries = Array.from({ length: 10 }, (_, index) => {
+    const name = `140 - Note tab ${index + 1}.md`;
+    return {
+      id: name,
+      name,
+      relativePath: `unit/${name}`,
+      absolutePath: `/course/unit/${name}`,
+      kind: "note" as const,
+    };
+  });
+  render(
+    <NotesTabs
+      lessonPath="unit/140 - Tab Check.mp4"
+      lessonEntries={entries}
+      noteBody="sidecar"
+      noteSaveStatus="saved"
+      onNoteChange={() => {}}
+      onSaveNote={() => {}}
+      onLoadTextFile={async (path) => `body for ${path}`}
+      onSaveTextFile={async () => {}}
+    />,
+  );
+  const tabs = screen.getAllByRole("tab");
+  expect(tabs.length).toBeGreaterThanOrEqual(10);
+  fireEvent.click(screen.getByRole("tab", { name: "140 - Note tab 10.md" }));
+  expect(await screen.findByDisplayValue("body for unit/140 - Note tab 10.md")).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "140 - Note tab 10.md" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
 it("keeps every long note title available without relying on a tab scroller", () => {
   const first = "140 - Python Higher Order Functions.notes.md";
   const second = "140 - Higher Order Functions and Event Listeners.md";
