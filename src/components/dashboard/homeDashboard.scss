@@ -438,7 +438,7 @@
   }
 }
 @media (min-height: t.$breakpoint-760) {
-  .home-dashboard:has(.home-activity li:nth-child(4)):not(:has(.home-activity-expanded)) {
+  .home-dashboard:has(.home-activity li):not(:has(.home-activity-expanded)) {
     align-content: space-between;
   }
 }
