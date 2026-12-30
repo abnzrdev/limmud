@@ -1,39 +1,51 @@
 ---------------------------- MODULE VoiceNotes ----------------------------
-EXTENDS Naturals, Sequences
+EXTENDS Naturals
 CONSTANT CheckFresh
-VARIABLES lesson, epoch, phase, requests, draft, accepted, appended
-vars == <<lesson, epoch, phase, requests, draft, accepted, appended>>
+VARIABLES lesson, lang, epoch, phase, jobs, overlay, finalized, saved
+vars == <<lesson, lang, epoch, phase, jobs, overlay, finalized, saved>>
 Lessons == {"A", "B"}
-Request == [id : 1..4, target : Lessons]
-Empty == [id |-> 0, target |-> "A"]
+Languages == {"en", "ru", "am", "auto"}
+Job == [id : 1..2, note : Lessons, language : Languages, kind : {"preview", "final"}]
+Current(kind) == [id |-> epoch, note |-> lesson, language |-> lang, kind |-> kind]
 Init ==
-  /\ lesson = "A" /\ epoch = 0 /\ phase = "idle"
-  /\ requests = {} /\ draft = Empty /\ accepted = {} /\ appended = <<>>
+  /\ lesson = "A" /\ lang = "en" /\ epoch = 0 /\ phase = "idle"
+  /\ jobs = {} /\ overlay = {} /\ finalized = {} /\ saved = {}
 Start ==
-  /\ phase = "idle" /\ epoch < 4
+  /\ phase = "idle" /\ epoch < 2
   /\ epoch' = epoch + 1 /\ phase' = "recording"
-  /\ UNCHANGED <<lesson, requests, draft, accepted, appended>>
+  /\ UNCHANGED <<lesson, lang, jobs, overlay, finalized, saved>>
+Preview ==
+  /\ phase = "recording" /\ jobs' = jobs \cup {Current("preview")}
+  /\ UNCHANGED <<lesson, lang, epoch, phase, overlay, finalized, saved>>
 Stop ==
-  /\ phase = "recording" /\ phase' = "waiting"
-  /\ requests' = requests \cup {[id |-> epoch, target |-> lesson]}
-  /\ UNCHANGED <<lesson, epoch, draft, accepted, appended>>
-Invalidate ==
-  /\ lesson' \in Lessons /\ phase' = "idle" /\ draft' = Empty
-  /\ UNCHANGED <<epoch, requests, accepted, appended>>
+  /\ phase = "recording" /\ phase' = "finalizing"
+  /\ jobs' = jobs \cup {Current("final")}
+  /\ UNCHANGED <<lesson, lang, epoch, overlay, finalized, saved>>
+Cancel ==
+  /\ phase # "idle" /\ phase' = "idle" /\ overlay' = {}
+  /\ lesson' \in Lessons
+  /\ UNCHANGED <<lang, epoch, jobs, finalized, saved>>
+SwitchLanguage ==
+  /\ phase = "recording" /\ epoch < 2
+  /\ lang' \in Languages \ {lang} /\ epoch' = epoch + 1 /\ overlay' = {}
+  /\ UNCHANGED <<lesson, phase, jobs, finalized, saved>>
 Deliver(r) ==
-  /\ r \in requests
-  /\ (~CheckFresh \/ (phase = "waiting" /\ r.id = epoch /\ r.target = lesson))
-  /\ draft' = r /\ phase' = "draft"
-  /\ UNCHANGED <<lesson, epoch, requests, accepted, appended>>
-Accept ==
-  /\ phase = "draft"
-  /\ accepted' = accepted \cup {draft}
-  /\ appended' = Append(appended, [id |-> draft.id, target |-> lesson])
-  /\ draft' = Empty /\ phase' = "idle"
-  /\ UNCHANGED <<lesson, epoch, requests>>
-Next == Start \/ Stop \/ Invalidate \/ Accept \/ (\E r \in Request : Deliver(r))
+  /\ r \in jobs
+  /\ (~CheckFresh \/
+        (r = Current(r.kind) /\
+          IF r.kind = "preview" THEN phase = "recording" ELSE phase = "finalizing"))
+  /\ jobs' = jobs \ {r}
+  /\ IF r.kind = "preview"
+        THEN /\ overlay' = {r} /\ UNCHANGED <<phase, finalized>>
+        ELSE /\ overlay' = {} /\ phase' = "idle"
+             /\ finalized' = finalized \cup {r}
+  /\ UNCHANGED <<lesson, lang, epoch, saved>>
+Save ==
+  /\ saved' = saved \cup {r \in finalized : r.note = lesson}
+  /\ UNCHANGED <<lesson, lang, epoch, phase, jobs, overlay, finalized>>
+Next == Start \/ Preview \/ Stop \/ Cancel \/ SwitchLanguage \/ Save \/ (\E r \in Job : Deliver(r))
 Spec == Init /\ [][Next]_vars
-FreshDraft == phase = "draft" => draft.id = epoch /\ draft.target = lesson
-OnlyAccepted == \A i \in 1..Len(appended) : appended[i] \in accepted
-Once == \A i,j \in 1..Len(appended) : i # j => appended[i].id # appended[j].id
+FreshDraft == overlay = {} \/ (phase # "idle" /\ overlay = {Current("preview")})
+OnlyAccepted == saved \subseteq finalized /\ \A r \in finalized : r.kind = "final"
+Once == \A a,b \in finalized : a.id = b.id => a = b
 =============================================================================

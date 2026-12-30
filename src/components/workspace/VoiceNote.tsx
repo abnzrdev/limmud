@@ -1,30 +1,58 @@
-import { Mic } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Mic, Square, X } from "lucide-react";
+import type { EditorView } from "@codemirror/view";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { inlineVoice, setInlineVoice, spaceVoiceText } from "./inlineVoice";
 
-type Phase = "idle" | "starting" | "recording" | "transcribing" | "draft" | "error";
+type Language = "en" | "ru" | "am" | "auto";
+const languageNames = { en: "English", ru: "Russian", am: "Amharic" };
+type SpokenLanguage = keyof typeof languageNames;
+type Phase = "idle" | "starting" | "recording" | "finalizing" | "error";
 type Session = {
+  editor: EditorView;
+  language: Language;
+  version: number;
+  chunks: Blob[];
   recorder?: MediaRecorder;
   worker?: Worker;
-  timer?: number;
-  audio?: Blob;
+  stopTimer?: number;
+  meterTimer?: number;
+  meterContext?: AudioContext;
+  finishJob?: () => void;
+  busy?: boolean;
+  stopping?: boolean;
+  finalPending?: boolean;
 };
 
-export function VoiceNote({ onAppend }: { onAppend: (text: string) => void }) {
+const quietWave = Array<number>(28).fill(1);
+
+function releaseMic(current: Session) {
+  window.clearTimeout(current.stopTimer);
+  window.clearInterval(current.meterTimer);
+  if (current.recorder?.state === "recording") current.recorder.stop();
+  current.recorder?.stream.getTracks().forEach((track) => track.stop());
+  if (current.meterContext) void current.meterContext.close().catch(() => {});
+  current.meterContext = undefined;
+}
+
+export function VoiceNote({ editorRef }: { editorRef: RefObject<EditorView | null> }) {
   const session = useRef<Session | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [draft, setDraft] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
+  const [detected, setDetected] = useState<SpokenLanguage>();
+  const [wave, setWave] = useState(quietWave);
   const [error, setError] = useState("");
 
-  function dispose() {
+  const dispose = useCallback(() => {
     const current = session.current;
     session.current = null;
     if (!current) return;
-    window.clearTimeout(current.timer);
-    if (current.recorder?.state === "recording") current.recorder.stop();
-    current.recorder?.stream.getTracks().forEach((track) => track.stop());
+    releaseMic(current);
     current.worker?.terminate();
-  }
-  useEffect(() => dispose, []);
+    current.finishJob?.();
+    if (current.editor.state.field(inlineVoice, false))
+      current.editor.dispatch({ effects: setInlineVoice.of(null) });
+  }, []);
+  useEffect(() => dispose, [dispose]);
 
   function fail(current: Session, cause: unknown) {
     if (session.current !== current) return;
@@ -32,58 +60,118 @@ export function VoiceNote({ onAppend }: { onAppend: (text: string) => void }) {
     setPhase("error");
   }
 
-  async function transcribe(current: Session) {
-    if (!current.audio || session.current !== current) return;
-    setPhase("transcribing");
+  async function transcribe(current: Session, final: boolean) {
+    if (session.current !== current) return;
+    if (final) setPhase("finalizing");
+    if (current.busy) {
+      current.finalPending ||= final;
+      return;
+    }
+    current.busy = true;
+    const version = current.version;
+    const isCurrent = () =>
+      session.current === current &&
+      editorRef.current === current.editor &&
+      current.version === version;
     try {
+      // shortcut: re-decode bounded recordings, switch to streaming PCM for longer sessions.
+      const blob = new Blob(current.chunks, { type: current.recorder?.mimeType });
+      if (!blob.size) throw new Error("No audio recorded. Try recording again.");
       const context = new AudioContext();
       let decoded: AudioBuffer;
       try {
-        decoded = await context.decodeAudioData(await current.audio.arrayBuffer());
+        decoded = await context.decodeAudioData(await blob.arrayBuffer());
       } finally {
         await context.close();
       }
-      if (session.current !== current) return;
+      if (!isCurrent()) return;
       const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
       const source = offline.createBufferSource();
       source.buffer = decoded;
       source.connect(offline.destination);
       source.start();
-      const mono = await offline.startRendering();
-      if (session.current !== current) return;
-      const audio = new Float32Array(mono.getChannelData(0)).buffer;
-      const worker = new Worker(new URL("../../lib/tinyAsr.worker.mjs", import.meta.url), {
-        type: "module",
+      const audio = new Float32Array((await offline.startRendering()).getChannelData(0)).buffer;
+      if (!isCurrent()) return;
+      const worker = (current.worker ??= new Worker(
+        new URL("../../lib/tinyAsr.worker.mjs", import.meta.url),
+        { type: "module" },
+      ));
+      const result = await new Promise<{
+        text?: string;
+        error?: string;
+        language?: SpokenLanguage;
+      }>((resolve, reject) => {
+        current.finishJob = () => resolve({});
+        worker.onmessage = ({ data }) => resolve(data);
+        worker.onerror = () => reject(new Error("Could not run the local TinyASR worker."));
+        worker.postMessage({ audio, language: current.language }, [audio]);
       });
-      current.worker = worker;
-      worker.onmessage = ({ data }) => {
-        worker.terminate();
-        if (session.current !== current || current.worker !== worker) return;
-        current.worker = undefined;
-        if (typeof data.text !== "string" || !data.text.trim()) {
-          fail(current, data.error ?? "No speech detected. Try recording again.");
-          return;
-        }
-        setDraft(data.text);
-        setPhase("draft");
-      };
-      worker.onerror = () => {
-        worker.terminate();
-        if (current.worker === worker) {
-          current.worker = undefined;
-          fail(current, "Could not run the local TinyASR worker.");
-        }
-      };
-      worker.postMessage(audio, [audio]);
+      if (!isCurrent()) return;
+      if (result.error) throw new Error(result.error);
+      if (current.language === "auto" && result.language) setDetected(result.language);
+      const draft = current.editor.state.field(inlineVoice);
+      if (!draft) return;
+      const transcript = result.text?.trim() || draft.text.trim();
+      const text = transcript
+        ? spaceVoiceText(current.editor.state.doc.toString(), draft.at, transcript)
+        : "";
+      if (!final) {
+        current.editor.dispatch({ effects: setInlineVoice.of({ ...draft, text }) });
+        return;
+      }
+      if (!text) {
+        throw new Error(
+          current.language === "auto" && !result.language
+            ? "Could not detect the language. Choose a language or record a longer phrase."
+            : "No speech detected. Try recording again.",
+        );
+      }
+      current.editor.dispatch({
+        changes: { from: draft.at, insert: text },
+        effects: setInlineVoice.of(null),
+        selection: { anchor: draft.at + text.length },
+        userEvent: "input.voice",
+      });
+      dispose();
+      setPhase("idle");
+      current.editor.focus();
     } catch (cause) {
-      fail(current, cause);
+      if (isCurrent()) {
+        current.worker?.terminate();
+        current.worker = undefined;
+        if (final) fail(current, cause);
+      }
+    } finally {
+      current.finishJob = undefined;
+      current.busy = false;
+      if (current.finalPending) {
+        current.finalPending = false;
+        void transcribe(current, true);
+      } else if (current.version !== version && !current.stopping) {
+        void transcribe(current, false);
+      }
     }
+  }
+
+  function stop() {
+    const current = session.current;
+    if (current?.recorder?.state !== "recording") return;
+    current.stopping = true;
+    setPhase("finalizing");
+    releaseMic(current);
   }
 
   async function start() {
     dispose();
-    const current: Session = {};
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.dispatch({
+      effects: setInlineVoice.of({ at: editor.state.selection.main.head, text: "" }),
+    });
+    const current: Session = { editor, language, version: 0, chunks: [] };
     session.current = current;
+    setDetected(undefined);
+    setWave(quietWave);
     setPhase("starting");
     let stream: MediaStream | undefined;
     try {
@@ -92,112 +180,148 @@ export function VoiceNote({ onAppend }: { onAppend: (text: string) => void }) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      const recorder = new MediaRecorder(stream);
-      current.recorder = recorder;
-      const chunks: Blob[] = [];
+      const recorder = (current.recorder = new MediaRecorder(stream));
       recorder.ondataavailable = ({ data }) => {
-        if (session.current === current && data.size) chunks.push(data);
+        if (session.current !== current || !data.size) return;
+        current.chunks.push(data);
+        if (!current.busy && !current.stopping && recorder.state === "recording")
+          void transcribe(current, false);
       };
       recorder.onstop = () => {
-        stream?.getTracks().forEach((track) => track.stop());
-        if (session.current !== current) return;
-        current.audio = new Blob(chunks, { type: recorder.mimeType });
-        void transcribe(current);
+        releaseMic(current);
+        void transcribe(current, true);
       };
       recorder.onerror = () => {
-        window.clearTimeout(current.timer);
-        stream?.getTracks().forEach((track) => track.stop());
         recorder.onstop = null;
+        releaseMic(current);
         fail(current, "Recording failed. Try again.");
       };
-      recorder.start();
-      current.timer = window.setTimeout(stop, 60_000);
+      recorder.start(2000);
+      current.stopTimer = window.setTimeout(stop, 60_000);
       setPhase("recording");
+      try {
+        const context = (current.meterContext = new AudioContext());
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        context.createMediaStreamSource(stream).connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const history = [...quietWave];
+        current.meterTimer = window.setInterval(() => {
+          analyser.getFloatTimeDomainData(samples);
+          const rms = Math.sqrt(
+            samples.reduce((sum, value) => sum + value * value, 0) / samples.length,
+          );
+          history.shift();
+          history.push(Math.max(1, Math.min(24, rms * 160)));
+          setWave([...history]);
+        }, 60);
+      } catch {
+        // The microphone can still record without the optional waveform.
+      }
     } catch (cause) {
       stream?.getTracks().forEach((track) => track.stop());
       fail(current, cause);
     }
   }
 
-  function stop() {
+  function changeLanguage(value: Language) {
+    setLanguage(value);
+    setDetected(undefined);
     const current = session.current;
-    if (current?.recorder?.state !== "recording") return;
-    window.clearTimeout(current.timer);
-    setPhase("transcribing");
-    current.recorder.stop();
-    current.recorder.stream.getTracks().forEach((track) => track.stop());
-  }
-
-  function cancel() {
-    dispose();
-    setDraft("");
-    setPhase("idle");
+    if (!current) return;
+    current.language = value;
+    current.version++;
+    current.worker?.terminate();
+    current.worker = undefined;
+    current.finishJob?.();
+    const draft = current.editor.state.field(inlineVoice);
+    if (draft) current.editor.dispatch({ effects: setInlineVoice.of({ ...draft, text: "" }) });
+    if (!current.busy && current.chunks.length && phase === "recording")
+      void transcribe(current, false);
   }
 
   return (
-    <>
+    <div className="notes-voice-toolbar" role="group" aria-label="Voice notes">
       {phase === "idle" ? (
-        <button
-          type="button"
-          className="button-secondary"
-          aria-label="ASR (TinyASR)"
-          onClick={() => void start()}
-        >
+        <button type="button" className="button-secondary" onClick={() => void start()}>
           <Mic aria-hidden="true" /> ASR (TinyASR)
         </button>
       ) : (
-        <>
-          {phase === "starting" && <span role="status">Waiting for microphone</span>}
-          {phase === "recording" && (
-            <button type="button" onClick={stop}>
-              Stop recording
-            </button>
-          )}
-          {phase === "transcribing" && <span role="status">Transcribing locally</span>}
-          {phase === "error" && (
-            <>
-              <span role="alert">{error}</span>
-              <button type="button" onClick={() => void start()}>
-                Record again
-              </button>
-              {session.current?.audio?.size ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (session.current) void transcribe(session.current);
-                  }}
-                >
-                  Retry transcription
-                </button>
-              ) : null}
-            </>
-          )}
-          {phase === "draft" && (
-            <>
-              <textarea
-                aria-label="Transcript draft"
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-              <button
-                type="button"
-                disabled={!draft.trim()}
-                onClick={() => {
-                  if (!session.current || !draft.trim()) return;
-                  const text = draft.trim();
-                  cancel();
-                  onAppend(text);
-                }}
-              >
-                Append to note
-              </button>
-            </>
-          )}
-          <button type="button" onClick={cancel}>
-            Cancel voice note
-          </button>
-        </>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Cancel voice note"
+          title="Cancel voice note"
+          onClick={() => {
+            dispose();
+            setDetected(undefined);
+            setPhase("idle");
+            editorRef.current?.focus();
+          }}
+        >
+          <X aria-hidden="true" />
+        </button>
       )}
-    </>
+      {phase === "recording" && (
+        <svg className="notes-voice-wave" viewBox="0 0 112 28" aria-hidden="true">
+          {wave.map((height, index) => (
+            <line
+              key={index}
+              x1={2 + 4 * index}
+              x2={2 + 4 * index}
+              y1={14 - height / 2}
+              y2={14 + height / 2}
+            />
+          ))}
+        </svg>
+      )}
+      {phase === "starting" && <span role="status">Waiting for microphone</span>}
+      {phase === "recording" && (
+        <span className="sr-only" role="status">
+          Recording locally
+        </span>
+      )}
+      {phase === "finalizing" && <span role="status">Finalizing locally</span>}
+      {phase === "error" && <span role="alert">{error}</span>}
+      <select
+        aria-label="Dictation language"
+        value={language}
+        disabled={phase === "finalizing"}
+        onChange={(event) => changeLanguage(event.target.value as Language)}
+      >
+        <option value="en">English</option>
+        <option value="ru">Russian</option>
+        <option value="am">Amharic</option>
+        <option value="auto">Auto</option>
+      </select>
+      {language === "auto" && (detected || phase === "recording" || phase === "finalizing") && (
+        <span role="status">
+          {detected ? `Detected: ${languageNames[detected]}` : "Detecting language"}
+        </span>
+      )}
+      {phase === "recording" && (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Stop recording"
+          title="Stop recording"
+          onClick={stop}
+        >
+          <Square aria-hidden="true" />
+        </button>
+      )}
+      {phase === "error" && (
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            if (session.current?.chunks.length) void transcribe(session.current, true);
+            else void start();
+          }}
+        >
+          {session.current?.chunks.length ? "Retry transcription" : "Record again"}
+        </button>
+      )}
+    </div>
   );
 }

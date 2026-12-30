@@ -6,13 +6,26 @@ import { afterEach, expect, it, vi } from "vitest";
 import { trimLookupText } from "../../lib/trimLookupText";
 import { NotesTabs } from "./NotesTabs";
 
+vi.mock("./inlineVoice", () => ({ inlineVoice: [] }));
+vi.mock("./VoiceNote", () => ({ VoiceNote: () => null }));
+
 vi.mock("@codemirror/lang-markdown", () => ({ markdown: () => [] }));
 vi.mock("@codemirror/view", () => ({
   EditorView: { lineWrapping: "line-wrapping", theme: () => "notes-theme" },
 }));
 vi.mock("@uiw/react-codemirror", () => ({
-  default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
-    <textarea aria-label="Notes" value={value} onChange={(event) => onChange(event.target.value)} />
+  default: ({
+    value,
+    onChange,
+  }: {
+    value: string;
+    onChange: (value: string, update: { transactions: [] }) => void;
+  }) => (
+    <textarea
+      aria-label="Notes"
+      value={value}
+      onChange={(event) => onChange(event.target.value, { transactions: [] })}
+    />
   ),
 }));
 

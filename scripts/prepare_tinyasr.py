@@ -14,6 +14,14 @@ ARTIFACTS = {
     ),
     "en-ru-uk.tzf.gz": (HF_BASE + "en-ru-uk.tzf.gz",
         "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"),
+    "am.tzf.gz": (
+        HF_BASE + "am.tzf.gz",
+        "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827",
+    ),
+    "tinylid.bin.gz": (
+        HF_BASE + "tinylid.bin.gz",
+        "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+    ),
     "silero_vad.onnx.gz": (HF_BASE + "silero_vad.onnx.gz",
         "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
 }
