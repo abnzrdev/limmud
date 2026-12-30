@@ -1,3 +1,4 @@
+import { VoiceNote } from "./VoiceNote";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
@@ -240,7 +241,7 @@ function CourseNotesTabs({
                   onClick={() => void selectTab(entry.relativePath)}
                 >
                   <span className="note-tab-label">{entry.name}</span>
-                  {unsaved ? <span aria-label="Unsaved"> • Unsaved</span> : null}
+                  {unsaved ? <span aria-label="Unsaved"> â€¢ Unsaved</span> : null}
                 </button>
               );
             })}
@@ -251,7 +252,7 @@ function CourseNotesTabs({
                 type="button"
                 className="button-secondary notes-lookup"
                 aria-label="Look up in Dictionary"
-                title="Look up selection · Ctrl+Shift+L"
+                title="Look up selection Â· Ctrl+Shift+L"
                 onClick={lookupSelection}
               >
                 <BookOpen aria-hidden="true" />
@@ -269,6 +270,21 @@ function CourseNotesTabs({
             >
               <Save aria-hidden="true" /> Save
             </button>
+            {!selectedWasRemoved &&
+              (selectedPath === primaryPath ||
+                (drafts[selectedPath] && drafts[selectedPath].status !== "failed")) &&
+              /\.md$|\.markdown$/i.test(selectedPath) && (
+                <VoiceNote
+                  key={JSON.stringify([lessonPath, selectedPath])}
+                  onAppend={(text) =>
+                    handleNoteChange(
+                      activeDraft.body
+                        ? `${activeDraft.body}${activeDraft.body.endsWith("\n\n") ? "" : activeDraft.body.endsWith("\n") ? "\n" : "\n\n"}${text}`
+                        : text,
+                    )
+                  }
+                />
+              )}
           </div>
         </div>
         {recoveredUnsavedDraft ? (

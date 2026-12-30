@@ -22,6 +22,12 @@ git diff --check
 
 Add or update tests for behavior changes. If a check cannot run on your platform, explain that in the pull request.
 
+### Offline voice notes
+
+Run `python scripts/prepare_tinyasr.py` with Python 3.11 or newer before starting desktop development or building the app. This one-time setup downloads and verifies the pinned runtime and English model files. Desktop builds include the prepared files, and transcription uses them locally.
+
+Open a lesson's Notes dock and choose **ASR (TinyASR)**. Stop the recording, edit the transcript draft, and choose **Append to note** to add it to the current Markdown note.
+
 ## Pull requests
 
 - Describe the problem and the smallest solution.
