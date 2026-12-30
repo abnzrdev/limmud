@@ -49,7 +49,7 @@ export function DesktopChrome({
 }) {
   const [error, setError] = useState("");
   const moreMenu = useRef<HTMLDetailsElement>(null);
-  const sourceUrl = "https://github.com/abnzrdev/limmud";
+  const sourceUrl = "https://github.com/abnzrdev/melha";
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
       if (moreMenu.current && !moreMenu.current.contains(event.target as Node))

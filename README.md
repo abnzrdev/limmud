@@ -4,7 +4,7 @@
 
 Melha is an offline-first study workspace for downloaded courses. Watch lessons, write Markdown notes, and track study time in one app.
 
-[Download the latest Windows release](https://github.com/abnzrdev/limmud/releases/latest) Â· [Product website](https://abnzrdev.github.io/limmud/)
+[Download the latest Windows release](https://github.com/abnzrdev/melha/releases/latest) Â· [Product website](https://abnzrdev.github.io/melha/)
 
 ## Screenshots
 
