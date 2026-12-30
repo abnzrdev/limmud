@@ -37,3 +37,4 @@ src/assets/fonts/local/
 .cursor/skills/verify-formal-study/artifacts/
 .cursor/skills/verify-formal-study/specs/states/
 .cursor/skills/verify-formal-study/specs/*_TTrace_*
+/public/tinyasr/

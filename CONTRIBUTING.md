@@ -22,6 +22,12 @@ git diff --check
 
 Add or update tests for behavior changes. If a check cannot run on your platform, explain that in the pull request.
 
+### Offline voice notes
+
+Run `python scripts/prepare_tinyasr.py` with Python 3.11 or newer before starting desktop development or building the app. This one-time setup downloads and verifies the pinned runtime, English/Russian and Amharic packs, and TinyLID language detection model. Desktop builds include the prepared files, and transcription uses them locally.
+
+Open a lesson's Notes dock and choose **ASR (TinyASR)**. Choose English, Russian, Amharic, or **Auto**. The inline preview updates at the captured cursor. **Stop** makes it editable, **Save** writes the note, and **Cancel** clears the preview. Auto shows the detected language and can switch between English, Russian, and Amharic when enough speech supports a change. Brief switches inside a phrase can still be missed.
+
 ## Pull requests
 
 - Describe the problem and the smallest solution.

@@ -1,3 +1,6 @@
+import { VoiceNote } from "./VoiceNote";
+import { inlineVoice } from "./inlineVoice";
+import type { ViewUpdate } from "@codemirror/view";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
@@ -83,7 +86,8 @@ function CourseNotesTabs({
   });
   const previousLessonRef = useRef(lessonPath);
   const pendingSaveRef = useRef<number | null>(null);
-  const pendingFlushRef = useRef<(() => void) | null>(null);
+  const pendingFlushRef = useRef<{ path: string; save: () => void } | null>(null);
+  const voiceSaveOnly = useRef(new Set<string>());
   const editorRef = useRef<EditorView | null>(null);
   const tabListRef = useRef<HTMLDivElement | null>(null);
 
@@ -91,10 +95,11 @@ function CourseNotesTabs({
     if (previousLessonRef.current !== lessonPath) {
       previousLessonRef.current = lessonPath;
       setSelectedPath(primaryPath);
-      setDrafts((current) => ({
-        ...current,
-        [primaryPath]: { body: noteBody, status: noteSaveStatus },
-      }));
+      setDrafts((current) =>
+        voiceSaveOnly.current.has(primaryPath)
+          ? current
+          : { ...current, [primaryPath]: { body: noteBody, status: noteSaveStatus } },
+      );
     }
   }, [lessonPath, noteBody, noteSaveStatus, primaryPath]);
   useEffect(() => {
@@ -108,7 +113,7 @@ function CourseNotesTabs({
     () => () => {
       if (pendingSaveRef.current !== null) window.clearTimeout(pendingSaveRef.current);
       // Finish the captured course's write before discarding its editor cache.
-      pendingFlushRef.current?.();
+      pendingFlushRef.current?.save();
     },
     [],
   );
@@ -171,21 +176,31 @@ function CourseNotesTabs({
     }
   }, [selectedPath, tabs]);
 
-  const handleNoteChange = (value: string) => {
+  const handleNoteChange = (value: string, update: ViewUpdate) => {
+    if (update.transactions.some((transaction) => transaction.isUserEvent("input.voice"))) {
+      if (pendingSaveRef.current !== null) window.clearTimeout(pendingSaveRef.current);
+      pendingSaveRef.current = null;
+      if (pendingFlushRef.current?.path !== selectedPath) pendingFlushRef.current?.save();
+      pendingFlushRef.current = null;
+      voiceSaveOnly.current.add(selectedPath);
+    }
     setDrafts((current) => ({ ...current, [selectedPath]: { body: value, status: "unsaved" } }));
     if (selectedPath === primaryPath) onNoteChange(value);
+    if (voiceSaveOnly.current.has(selectedPath)) return;
     if (pendingSaveRef.current !== null) window.clearTimeout(pendingSaveRef.current);
-    pendingFlushRef.current = () => {
-      void saveDraft(selectedPath, value);
+    pendingFlushRef.current = {
+      path: selectedPath,
+      save: () => void saveDraft(selectedPath, value),
     };
     pendingSaveRef.current = window.setTimeout(() => {
-      pendingFlushRef.current?.();
+      pendingFlushRef.current?.save();
       pendingFlushRef.current = null;
       pendingSaveRef.current = null;
     }, 1000);
   };
 
   const saveDraft = async (path = selectedPath, body = activeDraft.body) => {
+    voiceSaveOnly.current.delete(path);
     setDrafts((current) => ({ ...current, [path]: { body, status: "saving" } }));
     if (path === primaryPath) {
       onSaveNote(body);
@@ -240,7 +255,7 @@ function CourseNotesTabs({
                   onClick={() => void selectTab(entry.relativePath)}
                 >
                   <span className="note-tab-label">{entry.name}</span>
-                  {unsaved ? <span aria-label="Unsaved"> • Unsaved</span> : null}
+                  {unsaved ? <span aria-label="Unsaved"> &bull; Unsaved</span> : null}
                 </button>
               );
             })}
@@ -251,7 +266,7 @@ function CourseNotesTabs({
                 type="button"
                 className="button-secondary notes-lookup"
                 aria-label="Look up in Dictionary"
-                title="Look up selection · Ctrl+Shift+L"
+                title="Look up selection (Ctrl+Shift+L)"
                 onClick={lookupSelection}
               >
                 <BookOpen aria-hidden="true" />
@@ -339,18 +354,28 @@ function CourseNotesTabs({
           </div>
         ) : null}
         <CodeMirror
+          key={JSON.stringify(["editor", lessonPath, selectedPath])}
           theme="none"
           id="notes-editor-panel"
           className="notes-editor"
           value={activeDraft.body}
           placeholder="Write notes for this lesson..."
-          extensions={[markdown(), EditorView.lineWrapping, notesEditorTheme]}
+          extensions={[markdown(), EditorView.lineWrapping, notesEditorTheme, inlineVoice]}
           basicSetup={{ foldGutter: false, highlightActiveLine: false }}
           onChange={handleNoteChange}
           onCreateEditor={(view) => {
             editorRef.current = view;
           }}
         />
+        {!selectedWasRemoved &&
+          (selectedPath === primaryPath ||
+            (drafts[selectedPath] && drafts[selectedPath].status !== "failed")) &&
+          /\.md$|\.markdown$/i.test(selectedPath) && (
+            <VoiceNote
+              key={JSON.stringify(["voice", lessonPath, selectedPath])}
+              editorRef={editorRef}
+            />
+          )}
       </div>
     </section>
   );
